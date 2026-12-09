@@ -1,0 +1,78 @@
+<UserControl x:Class="BambuMonitor.Views.AlertsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,12">
+        <StackPanel>
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Central de Alertas e Notificações" FontSize="22" FontWeight="Bold"/>
+                    <TextBlock Text="Alertas deduplicados com gravidade, horário, origem e reconhecimento" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                </StackPanel>
+                <Button DockPanel.Dock="Right" Content="Reconhecer Todos" Style="{StaticResource PrimaryButton}" Command="{Binding AcknowledgeAllCommand}" VerticalAlignment="Center"/>
+            </DockPanel>
+
+            <!-- Summary + Filters -->
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel Orientation="Horizontal">
+                    <Border Style="{StaticResource CardBorder}" Padding="14,10" Margin="0,0,10,0">
+                        <TextBlock FontWeight="SemiBold">
+                            <Run Text="Pendentes: " Foreground="{DynamicResource TextMutedBrush}"/>
+                            <Run Text="{Binding PendingCount, Mode=OneWay}" Foreground="{DynamicResource StatusPausedBrush}"/>
+                        </TextBlock>
+                    </Border>
+                    <Border Style="{StaticResource CardBorder}" Padding="14,10">
+                        <TextBlock FontWeight="SemiBold">
+                            <Run Text="Críticos: " Foreground="{DynamicResource TextMutedBrush}"/>
+                            <Run Text="{Binding CriticalCount, Mode=OneWay}" Foreground="{DynamicResource StatusErrorBrush}"/>
+                        </TextBlock>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ComboBox ItemsSource="{Binding SeverityOptions}" SelectedItem="{Binding SelectedSeverity}" Width="145" Margin="0,0,12,0"/>
+                    <CheckBox Content="Somente não reconhecidos" IsChecked="{Binding OnlyUnacknowledged}"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Alerts List -->
+            <ItemsControl ItemsSource="{Binding FilteredAlerts}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,8" Padding="14,10">
+                            <DockPanel>
+                                <Border Width="4" CornerRadius="2" Margin="0,0,12,0"
+                                        Background="{Binding Severity, Converter={StaticResource AlertSevToBrush}}"/>
+
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Background="{DynamicResource SurfaceElevatedBrush}" CornerRadius="6" Padding="8,3" Margin="0,0,10,0">
+                                        <TextBlock Text="{Binding SeverityLabel}" FontSize="11.5" FontWeight="SemiBold"
+                                                   Foreground="{Binding Severity, Converter={StaticResource AlertSevToBrush}}"/>
+                                    </Border>
+                                    <Button Content="Abrir" Padding="12,0" Margin="0,0,8,0" Click="OpenAlert_Click" Tag="{Binding}"
+                                            ToolTip="Ir para a tela relacionada (ex.: histórico do dia)"/>
+                                    <Button Content="Reconhecer" Padding="10,5"
+                                            Visibility="{Binding IsAcknowledged, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}"
+                                            Command="{Binding DataContext.AcknowledgeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"/>
+                                    <TextBlock Text="Reconhecido" FontSize="11.5" Foreground="{DynamicResource StatusOnlineBrush}" VerticalAlignment="Center"
+                                               Visibility="{Binding IsAcknowledged, Converter={StaticResource BoolToVis}}"/>
+                                </StackPanel>
+
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding PrinterName}" FontWeight="Bold" FontSize="13.5"/>
+                                        <TextBlock Text=" · " Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text="{Binding CategoryLabel}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text=" · " Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text="{Binding Timestamp, StringFormat={}{0:dd/MM HH:mm:ss}}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Description}" FontSize="13" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

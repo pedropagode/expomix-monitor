@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>BambuMonitor</AssemblyName>
+    <RootNamespace>BambuMonitor</RootNamespace>
+    <ApplicationIcon>Assets\eagle.ico</ApplicationIcon>
+    <Version>2.6.1</Version>
+    <AssemblyTitle>EXPOMIX BAMBU Desktop</AssemblyTitle>
+    <Product>EXPOMIX BAMBU</Product>
+    <Description>Monitoramento, gerenciamento e manutenção profissional para impressoras 3D Bambu Lab A1</Description>
+  </PropertyGroup>
+
+  <!-- Configuração e instalador do updater ficam dentro do assembly e, portanto, do EXE único. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Update\UpdateConfig.json" LogicalName="BambuMonitor.Update.UpdateConfig.json" />
+    <EmbeddedResource Include="Update\apply-update.ps1" LogicalName="BambuMonitor.Update.apply-update.ps1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\eagle.png" />
+    <Resource Include="Assets\eagle.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.0.5" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
+    <PackageReference Include="MQTTnet" Version="4.3.7.1207" />
+  </ItemGroup>
+</Project>

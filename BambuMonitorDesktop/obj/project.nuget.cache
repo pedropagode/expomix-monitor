@@ -1,0 +1,74 @@
+{
+  "version": 2,
+  "dgSpecHash": "YXZTh/8z7Ks=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\Carlos\\Documents\\EXPOMIX-BAMBU-projeto-single-exe\\EXPOMIX-BAMBU-v2_6_1-controle-build-publicacao-corrigido\\BambuMonitorDesktop\\BambuMonitor.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Carlos\\.nuget\\packages\\communitytoolkit.mvvm\\8.4.2\\communitytoolkit.mvvm.8.4.2.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\harfbuzzsharp\\8.3.1.1\\harfbuzzsharp.8.3.1.1.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\harfbuzzsharp.nativeassets.macos\\8.3.1.1\\harfbuzzsharp.nativeassets.macos.8.3.1.1.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\harfbuzzsharp.nativeassets.win32\\8.3.1.1\\harfbuzzsharp.nativeassets.win32.8.3.1.1.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\livechartscore\\2.0.5\\livechartscore.2.0.5.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\livechartscore.skiasharpview\\2.0.5\\livechartscore.skiasharpview.2.0.5.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\livechartscore.skiasharpview.wpf\\2.0.5\\livechartscore.skiasharpview.wpf.2.0.5.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\microsoft.data.sqlite\\10.0.15\\microsoft.data.sqlite.10.0.15.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\microsoft.data.sqlite.core\\10.0.15\\microsoft.data.sqlite.core.10.0.15.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\microsoft.extensions.dependencyinjection\\10.0.15\\microsoft.extensions.dependencyinjection.10.0.15.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\microsoft.extensions.dependencyinjection.abstractions\\10.0.15\\microsoft.extensions.dependencyinjection.abstractions.10.0.15.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\microsoft.net.illink.tasks\\10.0.16\\microsoft.net.illink.tasks.10.0.16.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\mqttnet\\4.3.7.1207\\mqttnet.4.3.7.1207.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\opentk\\3.3.1\\opentk.3.3.1.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\opentk.glwpfcontrol\\3.3.0\\opentk.glwpfcontrol.3.3.0.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\skiasharp\\3.119.0\\skiasharp.3.119.0.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\skiasharp.harfbuzz\\3.119.0\\skiasharp.harfbuzz.3.119.0.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\skiasharp.nativeassets.macos\\3.119.0\\skiasharp.nativeassets.macos.3.119.0.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\skiasharp.nativeassets.win32\\3.119.0\\skiasharp.nativeassets.win32.3.119.0.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\skiasharp.views.desktop.common\\3.119.0\\skiasharp.views.desktop.common.3.119.0.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\skiasharp.views.wpf\\3.119.0\\skiasharp.views.wpf.3.119.0.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\sqlitepclraw.bundle_e_sqlite3\\2.1.13\\sqlitepclraw.bundle_e_sqlite3.2.1.13.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\sqlitepclraw.core\\2.1.13\\sqlitepclraw.core.2.1.13.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\sqlitepclraw.lib.e_sqlite3\\2.1.13\\sqlitepclraw.lib.e_sqlite3.2.1.13.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\sqlitepclraw.provider.e_sqlite3\\2.1.13\\sqlitepclraw.provider.e_sqlite3.2.1.13.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\microsoft.netcore.app.runtime.win-x64\\10.0.16\\microsoft.netcore.app.runtime.win-x64.10.0.16.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\microsoft.windowsdesktop.app.runtime.win-x64\\10.0.16\\microsoft.windowsdesktop.app.runtime.win-x64.10.0.16.nupkg.sha512",
+    "C:\\Users\\Carlos\\.nuget\\packages\\microsoft.aspnetcore.app.runtime.win-x64\\10.0.16\\microsoft.aspnetcore.app.runtime.win-x64.10.0.16.nupkg.sha512"
+  ],
+  "logs": [
+    {
+      "code": "NU1701",
+      "level": "Warning",
+      "message": "O pacote 'OpenTK 3.3.1' foi restaurado usando '.NETFramework,Version=v4.6.1, .NETFramework,Version=v4.6.2, .NETFramework,Version=v4.7, .NETFramework,Version=v4.7.1, .NETFramework,Version=v4.7.2, .NETFramework,Version=v4.8, .NETFramework,Version=v4.8.1' em vez da estrutura de destino do projeto 'net10.0-windows7.0'. Esse pacote pode não ser totalmente compatível com o seu projeto.",
+      "projectPath": "C:\\Users\\Carlos\\Documents\\EXPOMIX-BAMBU-projeto-single-exe\\EXPOMIX-BAMBU-v2_6_1-controle-build-publicacao-corrigido\\BambuMonitorDesktop\\BambuMonitor.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\Carlos\\Documents\\EXPOMIX-BAMBU-projeto-single-exe\\EXPOMIX-BAMBU-v2_6_1-controle-build-publicacao-corrigido\\BambuMonitorDesktop\\BambuMonitor.csproj",
+      "libraryId": "OpenTK",
+      "targetGraphs": [
+        "net10.0-windows"
+      ]
+    },
+    {
+      "code": "NU1701",
+      "level": "Warning",
+      "message": "O pacote 'OpenTK.GLWpfControl 3.3.0' foi restaurado usando '.NETFramework,Version=v4.6.1, .NETFramework,Version=v4.6.2, .NETFramework,Version=v4.7, .NETFramework,Version=v4.7.1, .NETFramework,Version=v4.7.2, .NETFramework,Version=v4.8, .NETFramework,Version=v4.8.1' em vez da estrutura de destino do projeto 'net10.0-windows7.0'. Esse pacote pode não ser totalmente compatível com o seu projeto.",
+      "projectPath": "C:\\Users\\Carlos\\Documents\\EXPOMIX-BAMBU-projeto-single-exe\\EXPOMIX-BAMBU-v2_6_1-controle-build-publicacao-corrigido\\BambuMonitorDesktop\\BambuMonitor.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\Carlos\\Documents\\EXPOMIX-BAMBU-projeto-single-exe\\EXPOMIX-BAMBU-v2_6_1-controle-build-publicacao-corrigido\\BambuMonitorDesktop\\BambuMonitor.csproj",
+      "libraryId": "OpenTK.GLWpfControl",
+      "targetGraphs": [
+        "net10.0-windows"
+      ]
+    },
+    {
+      "code": "NU1701",
+      "level": "Warning",
+      "message": "O pacote 'SkiaSharp.Views.WPF 3.119.0' foi restaurado usando '.NETFramework,Version=v4.6.1, .NETFramework,Version=v4.6.2, .NETFramework,Version=v4.7, .NETFramework,Version=v4.7.1, .NETFramework,Version=v4.7.2, .NETFramework,Version=v4.8, .NETFramework,Version=v4.8.1' em vez da estrutura de destino do projeto 'net10.0-windows7.0'. Esse pacote pode não ser totalmente compatível com o seu projeto.",
+      "projectPath": "C:\\Users\\Carlos\\Documents\\EXPOMIX-BAMBU-projeto-single-exe\\EXPOMIX-BAMBU-v2_6_1-controle-build-publicacao-corrigido\\BambuMonitorDesktop\\BambuMonitor.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\Carlos\\Documents\\EXPOMIX-BAMBU-projeto-single-exe\\EXPOMIX-BAMBU-v2_6_1-controle-build-publicacao-corrigido\\BambuMonitorDesktop\\BambuMonitor.csproj",
+      "libraryId": "SkiaSharp.Views.WPF",
+      "targetGraphs": [
+        "net10.0-windows"
+      ]
+    }
+  ]
+}

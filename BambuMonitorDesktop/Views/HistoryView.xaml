@@ -1,0 +1,242 @@
+<UserControl x:Class="BambuMonitor.Views.HistoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,12">
+        <StackPanel>
+            <!-- ===== Dia aberto ===== -->
+            <StackPanel Visibility="{Binding IsDayView, Converter={StaticResource BoolToVis}}">
+                <DockPanel Margin="0,0,0,16">
+                    <Button DockPanel.Dock="Left" Content="←  Voltar ao histórico" Style="{StaticResource PrimaryButton}" Command="{Binding CloseDayCommand}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="◀" Width="38" Padding="0" Command="{Binding PrevDayCommand}" ToolTip="Dia anterior" Margin="0,0,6,0"/>
+                        <Button Content="Hoje" Command="{Binding TodayCommand}" Margin="0,0,6,0"/>
+                        <Button Content="▶" Width="38" Padding="0" Command="{Binding NextDayCommand}" ToolTip="Próximo dia"/>
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DayTitle}" FontSize="22" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding DaySummary}" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <ItemsControl ItemsSource="{Binding DayJobs}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="Card" Style="{StaticResource CardBorder}" Margin="0,0,0,10" Padding="0">
+                                <StackPanel>
+                                    <Button Style="{StaticResource GhostButton}" HorizontalContentAlignment="Stretch" Padding="16,12" MinHeight="64"
+                                            Command="{Binding DataContext.ToggleJobCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding IsExpanded, Converter={StaticResource BoolToChevron}}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                            <Border DockPanel.Dock="Right" CornerRadius="6" Padding="9,3" BorderThickness="1" VerticalAlignment="Center"
+                                                    Background="{DynamicResource SurfaceElevatedBrush}"
+                                                    BorderBrush="{Binding OutcomeKey, Converter={StaticResource StatusToBrush}}">
+                                                <TextBlock Text="{Binding Job.OutcomeLabel}" FontSize="11.5" FontWeight="SemiBold"
+                                                           Foreground="{Binding OutcomeKey, Converter={StaticResource StatusToBrush}}"/>
+                                            </Border>
+                                            <Ellipse DockPanel.Dock="Left" Width="14" Height="14" Margin="0,0,12,0" VerticalAlignment="Center"
+                                                     Fill="{Binding Job.ColorHex, Converter={StaticResource HexToBrush}}"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Job.JobName}" FontWeight="SemiBold" FontSize="14"/>
+                                                    <Border Background="{DynamicResource PrimarySoftBrush}" CornerRadius="5" Padding="7,2" Margin="10,0,0,0"
+                                                            Visibility="{Binding IsHighlighted, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="Em destaque" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding SubTitle}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+
+                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,12"
+                                            Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="130"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="Impressora" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Job.PrinterName}" Margin="0,0,0,8"/>
+                                            <TextBlock Grid.Row="1" Text="Material" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Job.Material}" Margin="0,0,0,8"/>
+                                            <TextBlock Grid.Row="2" Text="Filamento" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
+                                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding FilamentText}" Margin="0,0,0,8"/>
+                                            <TextBlock Grid.Row="3" Text="Custos" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
+                                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding CostText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                            <TextBlock Grid.Row="4" Text="Arquivo / cortes" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
+                                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding AnalysisText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                            <Button Grid.Row="5" Grid.Column="1" Content="Abrir arquivo no Bambu Studio"
+                                                    Command="{Binding OpenInBambuStudioCommand}" HorizontalAlignment="Left"
+                                                    Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,4,0,8"/>
+                                            <TextBlock Grid.Row="6" Text="Observações" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding NotesText}" TextWrapping="Wrap"/>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                                    <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                    <Setter TargetName="Card" Property="BorderThickness" Value="2"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- ===== Lista / calendário ===== -->
+            <StackPanel Visibility="{Binding IsDayView, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}">
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Histórico, Relatórios e Calendário de Produção" FontSize="22" FontWeight="Bold"/>
+                    <TextBlock Text="Consulte trabalhos concluídos, falhas, custos e exporte em CSV, Excel (.xlsx) ou PDF" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Exportar CSV" Command="{Binding ExportCsvCommand}" Margin="0,0,6,0"/>
+                    <Button Content="Exportar Excel" Command="{Binding ExportExcelCommand}" Margin="0,0,6,0"/>
+                    <Button Content="Exportar PDF" Style="{StaticResource PrimaryButton}" Command="{Binding ExportPdfCommand}"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Summary Strip -->
+            <UniformGrid Columns="5" Margin="0,0,0,14">
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="TRABALHOS FILTRADOS" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="{Binding TotalJobsCount}" FontSize="22" FontWeight="Bold" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="CONCLUÍDOS" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="{Binding CompletedJobsCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource StatusOnlineBrush}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="FALHAS" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="{Binding FailedJobsCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource StatusErrorBrush}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="TEMPO TOTAL" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="{Binding TotalHoursSum, StringFormat={}{0:0.0}h}" FontSize="22" FontWeight="Bold" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="CUSTO TOTAL" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="{Binding TotalCostSum, StringFormat=R$ {0:0.00}}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Production Calendar -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock Text="Calendário de Produção" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="◀" Padding="8,4" Command="{Binding PreviousMonthCommand}"/>
+                            <TextBlock Text="{Binding CalendarMonthTitle}" FontWeight="SemiBold" FontSize="13.5" Margin="12,0" VerticalAlignment="Center"/>
+                            <Button Content="▶" Padding="8,4" Command="{Binding NextMonthCommand}"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <UniformGrid Columns="7" Margin="0,0,0,4">
+                        <TextBlock Text="Dom" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="Seg" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="Ter" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="Qua" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="Qui" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="Sex" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="Sáb" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                    </UniformGrid>
+
+                    <ItemsControl ItemsSource="{Binding CalendarDays}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="7" Rows="6"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.SelectCalendarDayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip="{Binding TooltipSummary}"
+                                        Margin="2" Padding="0" Height="44" Cursor="Hand">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{Binding IntensityColorHex, Converter={StaticResource HexToBrush}}"
+                                                    BorderBrush="{DynamicResource BorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="6"
+                                                    Padding="6,4">
+                                                <Grid>
+                                                    <TextBlock Text="{Binding Date.Day}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                                                    <TextBlock Text="{Binding JobsCount, StringFormat={}{0}x}"
+                                                               FontSize="11" FontWeight="Bold"
+                                                               HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                               Visibility="{Binding JobsCount, Converter={StaticResource BoolToVis}}"/>
+                                                </Grid>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="{Binding SelectedDayDetail}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="2,8,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Filters -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12" Padding="12">
+                <WrapPanel>
+                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Width="190" Margin="0,0,8,0" ToolTip="Pesquisar arquivo ou impressora"/>
+                    <ComboBox ItemsSource="{Binding PrinterFilterOptions}" SelectedItem="{Binding SelectedPrinter}" Width="175" Margin="0,0,8,0"/>
+                    <ComboBox ItemsSource="{Binding MaterialFilterOptions}" SelectedItem="{Binding SelectedMaterial}" Width="105" Margin="0,0,8,0"/>
+                    <ComboBox ItemsSource="{Binding OutcomeFilterOptions}" SelectedItem="{Binding SelectedOutcome}" Width="120" Margin="0,0,8,0"/>
+                    <TextBox Text="{Binding DateFrom, StringFormat=dd/MM/yyyy, TargetNullValue={x:Static sys:String.Empty}}" Width="104" Margin="0,0,8,0" ToolTip="Data inicial (dd/mm/aaaa) — vazio = sem limite"/>
+                    <TextBox Text="{Binding DateTo, StringFormat=dd/MM/yyyy, TargetNullValue={x:Static sys:String.Empty}}" Width="104" Margin="0,0,8,0" ToolTip="Data final (dd/mm/aaaa) — vazio = sem limite"/>
+                </WrapPanel>
+            </Border>
+
+            <!-- Jobs DataGrid -->
+            <Border Style="{StaticResource CardBorder}" Padding="0">
+                <DataGrid ItemsSource="{Binding FilteredJobs}" IsReadOnly="True" MaxHeight="380">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Início" Binding="{Binding StartedAt, StringFormat={}{0:dd/MM/yyyy HH:mm}}" Width="125"/>
+                        <DataGridTextColumn Header="Impressora" Binding="{Binding PrinterName}" Width="1.2*"/>
+                        <DataGridTextColumn Header="Arquivo" Binding="{Binding JobName}" Width="1.5*"/>
+                        <DataGridTextColumn Header="Material" Binding="{Binding Material}" Width="75"/>
+                        <DataGridTextColumn Header="Duração" Binding="{Binding DurationDisplay}" Width="80"/>
+                        <DataGridTextColumn Header="Filamento" Binding="{Binding FilamentGrams, StringFormat={}{0:0.0}g}" Width="85"/>
+                        <DataGridTextColumn Header="Origem" Binding="{Binding MeasurementSourceLabel}" Width="80"/>
+                        <DataGridTextColumn Header="Custo Total" Binding="{Binding TotalCostBrl, StringFormat=R$ {0:0.00}}" Width="95"/>
+                        <DataGridTextColumn Header="Estado" Binding="{Binding OutcomeLabel}" Width="95"/>
+                        <DataGridTemplateColumn Header="" Width="100">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="Abrir dia" Padding="10,0" MinHeight="26" Height="26" ToolTip="Ver todas as impressões deste dia, com detalhes"
+                                            Command="{Binding DataContext.OpenJobDayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

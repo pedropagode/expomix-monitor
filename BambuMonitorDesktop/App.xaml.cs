@@ -1,0 +1,220 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Markup;
+using BambuMonitor.Data;
+using BambuMonitor.Data.Repositories;
+using BambuMonitor.Services;
+using BambuMonitor.ViewModels;
+using BambuMonitor.Views;
+using Microsoft.Extensions.DependencyInjection;
+using Application = System.Windows.Application;
+
+namespace BambuMonitor;
+
+public partial class App : Application
+{
+    private ServiceProvider? _serviceProvider;
+    private MainWindow? _mainWindow;
+    private Mutex? _singleInstanceMutex;
+    private bool _ownsSingleInstanceMutex;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        // Impede duas instâncias simultâneas para o mesmo usuário do Windows.
+        // O mutex permanece vivo durante toda a execução do aplicativo.
+        var mutexName = "Local\\EXPOMIX_BAMBU_SINGLE_INSTANCE";
+        _singleInstanceMutex = new Mutex(initiallyOwned: true, name: mutexName, createdNew: out bool createdNew);
+        if (!createdNew)
+        {
+            _singleInstanceMutex.Dispose();
+            _singleInstanceMutex = null;
+            System.Windows.MessageBox.Show(
+                "O EXPOMIX BAMBU já está aberto. Verifique o ícone próximo ao relógio do Windows.",
+                "EXPOMIX BAMBU — já em execução", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
+        _ownsSingleInstanceMutex = true;
+
+        // Datas/números sempre no formato pt-BR (vírgula decimal, dd/MM/yyyy) em todos os bindings.
+        var culture = CultureInfo.GetCultureInfo("pt-BR");
+        CultureInfo.DefaultThreadCurrentCulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
+        Thread.CurrentThread.CurrentCulture = culture;
+        Thread.CurrentThread.CurrentUICulture = culture;
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(culture.IetfLanguageTag)));
+
+        var services = new ServiceCollection();
+        ConfigureServices(services);
+        _serviceProvider = services.BuildServiceProvider();
+
+        var logger = _serviceProvider.GetRequiredService<LoggingService>();
+        DispatcherUnhandledException += (_, ex) =>
+        {
+            logger.Error("UI", "Exceção não tratada na interface", ex.Exception);
+            System.Windows.MessageBox.Show($"Ocorreu um erro inesperado:\n{ex.Exception.Message}", "EXPOMIX BAMBU",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            ex.Handled = true;
+        };
+
+        bool startInTray = e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
+        bool startMinimized = e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
+
+        SplashWindow? splash = null;
+        if (!startInTray)
+        {
+            splash = new SplashWindow();
+            splash.Show();
+        }
+
+        try
+        {
+            var store = _serviceProvider.GetRequiredService<AppWorkspaceStore>();
+            splash?.SetStatus("Abrindo banco de dados...");
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Render);
+            await store.InitializeAsync();
+
+            // Verifica a release mais recente antes de iniciar os módulos de monitoramento.
+            // Uma impressão ativa (inclusive pausada/preparando) sempre adia a atualização.
+            splash?.SetStatus("Verificando atualizações...");
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Render);
+            bool printingInProgress = store.Printers.Any(p => p.Status is
+                BambuMonitor.Models.PrinterStatus.Printing or
+                BambuMonitor.Models.PrinterStatus.Preparing or
+                BambuMonitor.Models.PrinterStatus.Paused);
+            if (await _serviceProvider.GetRequiredService<UpdateService>().TryInstallUpdateAsync(printingInProgress))
+                return;
+
+            splash?.SetStatus("Preparando módulos...");
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Render);
+            _serviceProvider.GetRequiredService<ComponentHealthService>().Start();
+            _serviceProvider.GetRequiredService<EnergyTrackingService>().Start();
+            _serviceProvider.GetRequiredService<JobAnalysisService>().Start();
+            _serviceProvider.GetRequiredService<AxisTravelService>().Start();
+            _serviceProvider.GetRequiredService<JobRecorderService>().Start();
+            _serviceProvider.GetRequiredService<ProjectTrackingService>().Start();
+
+            var windowsIntegration = _serviceProvider.GetRequiredService<WindowsIntegrationService>();
+            windowsIntegration.InitializeTray();
+            windowsIntegration.RepairStartupIfNeeded(store.Settings.Windows);
+            splash?.SetStatus("Montando a interface...");
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Render);
+
+            var mainVm = _serviceProvider.GetRequiredService<MainViewModel>();
+            mainVm.OnInitialized();
+
+            _mainWindow = new MainWindow(mainVm, store, _serviceProvider);
+
+            windowsIntegration.NotificationClicked += tag => Dispatcher.Invoke(() =>
+            {
+                _mainWindow.RestoreFromTray();
+                if (tag is BambuMonitor.Models.AlertItem alert) _mainWindow.OpenAlert(alert);
+            });
+            windowsIntegration.OpenRequested += () => Dispatcher.Invoke(() => _mainWindow.RestoreFromTray());
+            windowsIntegration.NavigateRequested += section => Dispatcher.Invoke(() =>
+            {
+                _mainWindow.RestoreFromTray();
+                _mainWindow.NavigateAndHighlight(section);
+            });
+            windowsIntegration.WallModeRequested += () => Dispatcher.Invoke(() =>
+            {
+                var wallVm = _serviceProvider.GetRequiredService<WallModeViewModel>();
+                new WallModeWindow(wallVm).Show();
+            });
+            windowsIntegration.SaveRequested += () => Dispatcher.Invoke(() => store.SaveAll());
+            windowsIntegration.ExitRequested += () => Dispatcher.Invoke(() =>
+            {
+                store.SaveAll();
+                _mainWindow.ForceCloseApplication();
+                Shutdown();
+            });
+
+            MainWindow = _mainWindow;
+            if (startInTray || store.Settings.Windows.StartInTray && startMinimized)
+            {
+                // Keep hidden in tray
+            }
+            else
+            {
+                if (startMinimized || store.Settings.Windows.StartMinimized)
+                    _mainWindow.WindowState = WindowState.Minimized;
+                _mainWindow.Show();
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.Error("Startup", "Falha fatal na inicialização", ex);
+            System.Windows.MessageBox.Show($"Erro ao iniciar o EXPOMIX BAMBU:\n{ex.Message}", "EXPOMIX BAMBU",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+        }
+        finally
+        {
+            splash?.Close();
+        }
+    }
+
+    private static void ConfigureServices(IServiceCollection services)
+    {
+        services.AddSingleton<LoggingService>();
+        services.AddSingleton<UpdateService>();
+        services.AddSingleton<SecretProtectionService>();
+        services.AddSingleton<AppDbContext>();
+        services.AddSingleton<SettingsRepository>();
+        services.AddSingleton<PrinterRepository>();
+        services.AddSingleton<FilamentRepository>();
+        services.AddSingleton<JobHistoryRepository>();
+        services.AddSingleton<AlertRepository>();
+        services.AddSingleton<MaintenanceRepository>();
+
+        services.AddSingleton<ThemeService>();
+        services.AddSingleton<CostCalculationService>();
+        services.AddSingleton<ProjectCalculationService>();
+        services.AddSingleton<JobAnalysisService>();
+        services.AddSingleton<AxisTravelService>();
+        services.AddSingleton<JobRecorderService>();
+        services.AddSingleton<ProjectTrackingService>();
+        services.AddSingleton<JsonStoreRepository>();
+        services.AddSingleton<EnergyTrackingService>();
+        services.AddSingleton<ComponentHealthService>();
+        services.AddSingleton<AlertService>();
+        services.AddSingleton<ExportService>();
+        services.AddSingleton<WindowsIntegrationService>();
+        services.AddSingleton<DemoSimulationService>();
+        services.AddSingleton<BambuLanMqttService>();
+        services.AddSingleton<AppWorkspaceStore>();
+
+        services.AddSingleton<DashboardViewModel>();
+        services.AddSingleton<WallModeViewModel>();
+        services.AddSingleton<PrintersViewModel>();
+        services.AddSingleton<PrinterDetailViewModel>();
+        services.AddSingleton<FilamentsViewModel>();
+        services.AddSingleton<HistoryViewModel>();
+        services.AddSingleton<CostsViewModel>();
+        services.AddSingleton<ProjectsViewModel>();
+        services.AddSingleton<MaintenanceViewModel>();
+        services.AddSingleton<AlertsViewModel>();
+        services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton<MainViewModel>();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_serviceProvider != null)
+        {
+            _serviceProvider.GetService<EnergyTrackingService>()?.Flush();
+            _serviceProvider.GetService<ComponentHealthService>()?.Save();
+            _serviceProvider.GetService<ProjectTrackingService>()?.Save();
+            _serviceProvider.GetService<AppWorkspaceStore>()?.SaveAll(quiet: true);
+            _serviceProvider.GetService<WindowsIntegrationService>()?.Dispose();
+            _serviceProvider.Dispose();
+        }
+        if (_ownsSingleInstanceMutex) _singleInstanceMutex?.ReleaseMutex();
+        _singleInstanceMutex?.Dispose();
+        _singleInstanceMutex = null;
+        base.OnExit(e);
+    }
+}

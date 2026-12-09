@@ -1,0 +1,465 @@
+<UserControl x:Class="BambuMonitor.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="clr-namespace:BambuMonitor.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+            <TextBlock Text="Configurações do Sistema" FontSize="22" FontWeight="Bold"/>
+            <TextBlock Text="Separação dedicada para preferências gerais, personalização visual, conexões LAN e integração Windows" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
+        </StackPanel>
+
+        <TabControl Grid.Row="1"
+                    SelectedIndex="{Binding SelectedTabIndex}"
+                    Background="Transparent"
+                    BorderThickness="0">
+            <TabControl.Resources>
+                <Style TargetType="TabItem">
+                    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                    <Setter Property="FontSize" Value="13.5"/>
+                    <Setter Property="FontWeight" Value="Medium"/>
+                    <Setter Property="Padding" Value="14,10"/>
+                    <Setter Property="Cursor" Value="Hand"/>
+                    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="TabItem">
+                                <Grid Margin="0,2">
+                                    <Border x:Name="Hover" Background="{DynamicResource SurfaceElevatedBrush}" CornerRadius="8" Opacity="0"/>
+                                    <Border x:Name="Sel" Background="{DynamicResource PrimarySoftBrush}" CornerRadius="8" Opacity="0"/>
+                                    <Border x:Name="Bar" Width="3" Height="16" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                            Background="{DynamicResource PrimaryBrush}" Opacity="0" Margin="0"/>
+                                    <ContentPresenter ContentSource="Header" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                                      TextElement.Foreground="{TemplateBinding Foreground}"/>
+                                </Grid>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Trigger.EnterActions>
+                                            <BeginStoryboard><Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/>
+                                            </Storyboard></BeginStoryboard>
+                                        </Trigger.EnterActions>
+                                        <Trigger.ExitActions>
+                                            <BeginStoryboard><Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.24"/>
+                                            </Storyboard></BeginStoryboard>
+                                        </Trigger.ExitActions>
+                                        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Trigger.EnterActions>
+                                            <BeginStoryboard><Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Sel" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/>
+                                                <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/>
+                                            </Storyboard></BeginStoryboard>
+                                        </Trigger.EnterActions>
+                                        <Trigger.ExitActions>
+                                            <BeginStoryboard><Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Sel" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+                                                <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+                                            </Storyboard></BeginStoryboard>
+                                        </Trigger.ExitActions>
+                                        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+                <Style TargetType="TabControl">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="TabControl">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="1" CornerRadius="12" Padding="8" VerticalAlignment="Top" Margin="0,0,16,0">
+                                        <StackPanel IsItemsHost="True"/>
+                                    </Border>
+                                    <ContentPresenter Grid.Column="1" ContentSource="SelectedContent"/>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </TabControl.Resources>
+
+            <!-- TAB 1: CONFIGURAÇÕES GERAIS -->
+            <TabItem Header="Geral">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,8,12">
+                    <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Identidade e Atualização" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <TextBlock Text="Nome exibido na janela" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding AppTitle}" Width="300" HorizontalAlignment="Left" Margin="0,0,0,12"/>
+
+                                <TextBlock Text="Intervalo de atualização da interface (segundos)" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding RefreshIntervalSeconds}" Width="120" HorizontalAlignment="Left" Margin="0,0,0,12"/>
+
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Ativar simulação do Modo Demonstração (dados marcados como DEMO)"
+                                          IsChecked="{Binding DemoModeEnabled}" Margin="0,0,0,10"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Recolher o menu lateral automaticamente em janelas estreitas"
+                                          IsChecked="{Binding AutoCollapseSidebar}" Margin="0,0,0,12"/>
+                                <TextBlock Text="{Binding AutoSaveStatus}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,12"/>
+
+                                <StackPanel Orientation="Horizontal">
+                                    
+                                    <Button Content="Abrir Pasta de Logs" Command="{Binding OpenLogsFolderCommand}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                                <TextBlock Text="Dados de Demonstração" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                <TextBlock Text="Os dados demonstrativos são isolados das suas impressoras reais. Você pode restaurar ou remover os dados DEMO a qualquer momento."
+                                           FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Restaurar Dados DEMO" Command="{Binding RestoreDemoDataCommand}" Margin="0,0,10,0"/>
+                                    <Button Content="Remover Todos Dados DEMO" Style="{StaticResource DangerButton}" Command="{Binding ClearDemoDataCommand}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- TAB 2: PERSONALIZAÇÃO (TEMAS + HEX PICKER + LAYOUT) -->
+            <TabItem Header="Personalização">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,8,12">
+                    <StackPanel>
+                        <!-- Theme Presets -->
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,10">
+                                    <TextBlock Text="Temas Predefinidos (aplicação instantânea)" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Button DockPanel.Dock="Right" Content="Restaurar Tema Padrão" Command="{Binding RestoreDefaultThemeCommand}"/>
+                                </DockPanel>
+
+                                <ItemsControl ItemsSource="{Binding ThemePresets}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Command="{Binding DataContext.SelectPresetThemeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Margin="0,0,10,10" Padding="0">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border Background="{Binding SurfaceHex, Converter={StaticResource HexToBrush}}"
+                                                                BorderBrush="{Binding PrimaryHex, Converter={StaticResource HexToBrush}}"
+                                                                BorderThickness="1.5"
+                                                                CornerRadius="10"
+                                                                Width="160" Padding="12,10" Cursor="Hand">
+                                                            <StackPanel>
+                                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                                    <Ellipse Width="12" Height="12" Fill="{Binding PrimaryHex, Converter={StaticResource HexToBrush}}" Margin="0,0,6,0"/>
+                                                                    <Ellipse Width="12" Height="12" Fill="{Binding BgHex, Converter={StaticResource HexToBrush}}" Stroke="#64748B" StrokeThickness="1"/>
+                                                                </StackPanel>
+                                                                <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Dynamic HEX Color Picker + Individual Targets -->
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="14"/>
+                                <ColumnDefinition Width="1.2*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <TextBlock Text="Seletor Dinâmico de Cores" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    <TextBlock Text="Elemento da Interface" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                    <ComboBox ItemsSource="{Binding ColorTargets}" SelectedItem="{Binding SelectedColorTarget}" Margin="0,0,0,10"/>
+
+                                    <ctrl:ColorWheelPicker SelectedHex="{Binding ActivePickerHex, Mode=TwoWay}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <TextBlock Text="Temas Personalizados Salvos" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    <DockPanel Margin="0,0,0,12">
+                                        <Button DockPanel.Dock="Right" Content="Salvar Tema Atual" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCustomThemeCommand}" Margin="8,0,0,0"/>
+                                        <TextBox Text="{Binding CustomThemeName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Nome do tema personalizado"/>
+                                    </DockPanel>
+
+                                    <ItemsControl ItemsSource="{Binding SavedCustomThemes}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource SurfaceElevatedBrush}" CornerRadius="8" Padding="10,7" Margin="0,0,0,6">
+                                                    <DockPanel>
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Ellipse Width="14" Height="14" Fill="{Binding Primary, Converter={StaticResource HexToBrush}}" Margin="0,0,8,0"/>
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                        </StackPanel>
+                                                        <Button DockPanel.Dock="Right" Content="Aplicar" Padding="10,4"
+                                                                Command="{Binding DataContext.ApplySavedCustomThemeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}"/>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="Ajuste qualquer cor ao lado com pré-visualização instantânea e salve sua paleta aqui."
+                                               FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- Layout Personalization -->
+                        <Border Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,10">
+                                    <TextBlock Text="Personalização de Layout e Densidade do Dashboard" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Button DockPanel.Dock="Right" Content="Restaurar Layout Original" Command="{Binding RestoreDefaultLayoutCommand}"/>
+                                </DockPanel>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                    <TextBlock Text="Densidade:" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,8,0"/>
+                                    <ComboBox ItemsSource="{Binding DensityOptions}" SelectedItem="{Binding SelectedDensity}" Width="160" Margin="0,0,12,0"/>
+                                    <Button Content="Salvar Preferências de Layout" Style="{StaticResource PrimaryButton}" Command="{Binding SaveLayoutPreferencesCommand}"/>
+                                </StackPanel>
+
+                                <TextBlock Text="Indicadores Superiores (KPIs):" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,6"/>
+                                <WrapPanel Margin="0,0,0,12">
+                                    <CheckBox Content="Total" IsChecked="{Binding ShowKpiTotal}" Margin="0,0,14,6"/>
+                                    <CheckBox Content="Online" IsChecked="{Binding ShowKpiOnline}" Margin="0,0,14,6"/>
+                                    <CheckBox Content="Offline" IsChecked="{Binding ShowKpiOffline}" Margin="0,0,14,6"/>
+                                    <CheckBox Content="Imprimindo" IsChecked="{Binding ShowKpiPrinting}" Margin="0,0,14,6"/>
+                                    <CheckBox Content="Pausadas" IsChecked="{Binding ShowKpiPaused}" Margin="0,0,14,6"/>
+                                    <CheckBox Content="Falhas" IsChecked="{Binding ShowKpiFault}" Margin="0,0,14,6"/>
+                                    <CheckBox Content="Concluídos hoje" IsChecked="{Binding ShowKpiCompletedToday}" Margin="0,0,14,6"/>
+                                    <CheckBox Content="Alertas pendentes" IsChecked="{Binding ShowKpiPendingAlerts}" Margin="0,0,14,6"/>
+                                </WrapPanel>
+
+                                <TextBlock Text="Ordem e Visibilidade dos Cartões:" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,6"/>
+                                <ItemsControl ItemsSource="{Binding LayoutCards}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource SurfaceElevatedBrush}" CornerRadius="8" Padding="10,6" Margin="0,0,0,6">
+                                                <DockPanel>
+                                                    <CheckBox IsChecked="{Binding IsVisible}" Content="{Binding Title}" FontWeight="Medium"/>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                        <Button Content="Largura 1x/2x" Padding="8,3" Margin="0,0,6,0"
+                                                                Command="{Binding DataContext.ToggleLayoutCardSpanCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <Button Content="↑" Padding="8,3" Margin="0,0,4,0"
+                                                                Command="{Binding DataContext.MoveLayoutCardUpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <Button Content="↓" Padding="8,3"
+                                                                Command="{Binding DataContext.MoveLayoutCardDownCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- TAB 3: CONEXÕES E PAREAMENTO (LAN MQTT/TLS) -->
+            <TabItem Header="Conexões LAN">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,8,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.15*"/>
+                            <ColumnDefinition Width="14"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,10">
+                                    <TextBlock Text="Pareamento LAN Bambu Lab A1 (Somente Leitura)" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Button DockPanel.Dock="Right" Content="+ Nova Real" Command="{Binding NewRealPrinterFormCommand}"/>
+                                </DockPanel>
+
+                                <TextBlock Text="Conexão local via MQTT sobre TLS (porta 8883) em modo somente leitura. Códigos de acesso são criptografados com DPAPI do Windows e nunca gravados em logs."
+                                           FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                                <UniformGrid Columns="2">
+                                    <StackPanel Margin="0,0,8,8">
+                                        <TextBlock Text="Nome da Impressora" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                        <TextBox Text="{Binding ConnName}"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="8,0,0,8">
+                                        <TextBlock Text="Modelo" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                        <TextBox Text="Bambu Lab A1" IsReadOnly="True" Focusable="False" Opacity="0.8"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,8,8">
+                                        <TextBlock Text="Endereço IP Local" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                        <TextBox Text="{Binding ConnIp}"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="8,0,0,8">
+                                        <TextBlock Text="Número de Série" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                        <TextBox Text="{Binding ConnSerial}"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,8,8">
+                                        <TextBlock Text="Código de Acesso LAN (protegido DPAPI)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                        <PasswordBox x:Name="ConnAccessCodeBox" PasswordChanged="ConnAccessCodeBox_PasswordChanged"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="8,0,0,8">
+                                        <TextBlock Text="Tipo de Conexão" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                        <ComboBox ItemsSource="{Binding ConnectionTypes}" SelectedItem="{Binding ConnType}"/>
+                                    </StackPanel>
+                                </UniformGrid>
+
+                                <Border Background="{DynamicResource SurfaceElevatedBrush}" CornerRadius="8" Padding="10,8" Margin="0,6,0,12">
+                                    <TextBlock Text="{Binding ConnTestFeedback}" FontSize="12" TextWrapping="Wrap"/>
+                                </Border>
+
+                                <WrapPanel>
+                                    <Button Content="Testar Conexão LAN" Command="{Binding TestLanConnectionCommand}" Margin="0,0,8,6"/>
+                                    <Button Content="Salvar e Conectar" Style="{StaticResource PrimaryButton}" Command="{Binding SaveRealConnectionCommand}" Margin="0,0,8,6"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                                <TextBlock Text="Impressoras Reais Configuradas" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <ItemsControl ItemsSource="{Binding RealPrinters}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource SurfaceElevatedBrush}" CornerRadius="10" Padding="12" Margin="0,0,0,8">
+                                                <StackPanel>
+                                                    <DockPanel Margin="0,0,0,4">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13.5"/>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding LanStateLabel}" FontSize="11.5" FontWeight="SemiBold"
+                                                                   Foreground="{Binding StatusBadgeColor, Converter={StaticResource StatusToBrush}}"/>
+                                                    </DockPanel>
+                                                    <TextBlock FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8">
+                                                        <Run Text="IP: "/><Run Text="{Binding IpAddress, Mode=OneWay}"/>
+                                                        <Run Text=" · Última com.: "/><Run Text="{Binding LastCommunicationDisplay, Mode=OneWay}"/>
+                                                    </TextBlock>
+                                                    <WrapPanel>
+                                                        <Button Content="Reconectar" Padding="8,4" Margin="0,0,6,0"
+                                                                Command="{Binding DataContext.ReconnectPrinterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <Button Content="Desconectar" Padding="8,4" Margin="0,0,6,0"
+                                                                Command="{Binding DataContext.DisconnectPrinterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <Button Content="Remover" Style="{StaticResource DangerButton}" Padding="8,4"
+                                                                Command="{Binding DataContext.RemoveRealPrinterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}"/>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="Nenhuma impressora real cadastrada ainda. Use o formulário ao lado quando estiver pronto para parear suas Bambu Lab A1."
+                                           FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"
+                                           Visibility="{Binding RealPrinters.Count, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- TAB 4: WINDOWS E INICIALIZAÇÃO -->
+            <TabItem Header="Windows e Inicialização">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,12">
+                    <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Integração com o Windows" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <TextBlock Text="As opções são aplicadas imediatamente — não é preciso salvar." FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,12"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Iniciar automaticamente com o Windows" IsChecked="{Binding StartWithWindows}" Margin="0,0,0,10"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Iniciar janela minimizada" IsChecked="{Binding StartMinimized}" Margin="0,0,0,10"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Iniciar diretamente na bandeja do sistema" IsChecked="{Binding StartInTray}" Margin="0,0,0,10"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Minimizar para a bandeja ao clicar em fechar (X)" IsChecked="{Binding MinimizeToTrayOnClose}" Margin="0,0,0,10"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Manter monitoramento ativo em segundo plano" IsChecked="{Binding MonitorInBackground}" Margin="0,0,0,14"/>
+
+                                <Border CornerRadius="8" Padding="12,10" Background="{DynamicResource SurfaceElevatedBrush}">
+                                    <StackPanel>
+                                        <TextBlock Text="Status da inicialização automática" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text="{Binding StartupStatus}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                            <Button Content="Abrir Aplicativos de inicialização" Command="{Binding OpenWindowsStartupSettingsCommand}" Margin="0,0,8,0"
+                                                    Visibility="{Binding StartupNeedsAttention, Converter={StaticResource BoolToVis}}" Style="{StaticResource PrimaryButton}"/>
+                                            <Button Content="Verificar novamente" Command="{Binding RecheckStartupCommand}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- TAB 5: NOTIFICAÇÕES -->
+            <TabItem Header="Notificações">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,12">
+                    <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                                <TextBlock Text="Notificações nativas e alertas" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Ativar notificações nativas do Windows" IsChecked="{Binding EnableWindowsNotifications}" Margin="0,0,0,12"/>
+                                <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,12"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Impressora desconectada" IsChecked="{Binding NotifyOnDisconnect}" Margin="0,0,0,10"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Falha durante impressão" IsChecked="{Binding NotifyOnPrintFailed}" Margin="0,0,0,10"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Impressão pausada" IsChecked="{Binding NotifyOnPrintPaused}" Margin="0,0,0,10"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Trabalho concluído" IsChecked="{Binding NotifyOnJobCompleted}" Margin="0,0,0,10"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Temperatura anormal" IsChecked="{Binding NotifyOnAbnormalTemp}" Margin="0,0,0,10"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Estoque baixo" IsChecked="{Binding NotifyOnLowStock}" Margin="0,0,0,10"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Manutenção vencida" IsChecked="{Binding NotifyOnMaintenanceDue}" Margin="0,0,0,14"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Deduplicação (min):" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,8,0"/>
+                                    <TextBox Text="{Binding DedupeCooldownMinutes}" Width="75"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- TAB 6: DADOS E BACKUP -->
+            <TabItem Header="Dados e Backup">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,12">
+                    <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                                <TextBlock Text="Banco de Dados SQLite — Backup e Restauração" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <TextBlock Text="Cadastros, estoques, histórico, manutenções, projetos, saúde de componentes e temas ficam em SQLite local. O salvamento é automático (a cada 30 s e ao fechar) e entra em qualquer backup."
+                                           FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Criar Backup (.db)" Style="{StaticResource PrimaryButton}" Command="{Binding BackupDatabaseCommand}" Margin="0,0,10,0"/>
+                                    <Button Content="Restaurar Backup (.db)" Command="{Binding RestoreDatabaseCommand}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

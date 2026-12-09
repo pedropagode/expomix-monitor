@@ -1,0 +1,6 @@
+EXPOMIX BAMBU v2.6.0 — registro de correção
+
+O log anterior registrava falha na extração do SDK .NET 10 por caminho longo (DirectoryNotFoundException).
+O build-windows.ps1 foi ajustado para instalar o SDK em %TEMP%\dotnet10, reduzindo o comprimento do caminho e evitando exigir instalação na raiz do disco.
+
+A compilação precisa ser executada em Windows com acesso à internet/NuGet. Este ambiente de edição não possui o SDK .NET nem WPF para validar a compilação final.

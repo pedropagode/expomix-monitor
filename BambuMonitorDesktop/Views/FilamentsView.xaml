@@ -1,0 +1,236 @@
+<UserControl x:Class="BambuMonitor.Views.FilamentsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:fx="clr-namespace:BambuMonitor.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,12">
+        <StackPanel>
+            <StackPanel Margin="0,0,0,14">
+                <TextBlock Text="Estoque de Filamentos" FontSize="22" FontWeight="Bold"/>
+                <TextBlock Text="Controle visual de rolos, baixas manuais, avisos de reposição e assistente de troca de cor" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
+            </StackPanel>
+
+            <!-- Summary KPIs -->
+            <UniformGrid Columns="4" Margin="0,0,0,14">
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="TOTAL DE ROLOS" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="{Binding TotalRollsCount}" FontSize="24" FontWeight="Bold" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="PESO DISPONÍVEL" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="{Binding TotalKgAvailable, StringFormat={}{0:0.00} kg}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="VALOR EM ESTOQUE" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="{Binding TotalStockValueBrl, StringFormat=R$ {0:0.00}}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource SecondaryBrush}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="AVISOS DE REPOSIÇÃO" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="{Binding LowStockCount}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource StatusPausedBrush}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Add/Edit Form + Color Swap Assistant -->
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.4*"/>
+                    <ColumnDefinition Width="14"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Cadastrar / Editar Filamento" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                        <WrapPanel>
+                            <StackPanel Width="105" Margin="0,0,8,8">
+                                <TextBlock Text="Material" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <ComboBox ItemsSource="{Binding MaterialEditOptions}" SelectedItem="{Binding FormMaterial}"/>
+                            </StackPanel>
+                            <StackPanel Width="145" Margin="0,0,8,8">
+                                <TextBlock Text="Nome da Cor" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <TextBox Text="{Binding FormColorName, UpdateSourceTrigger=PropertyChanged}"/>
+                            </StackPanel>
+                            <StackPanel Width="130" Margin="0,0,8,8">
+                                <TextBlock Text="Cor" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <fx:ColorPickerButton SelectedHex="{Binding FormColorHex, Mode=TwoWay}"/>
+                            </StackPanel>
+                            <StackPanel Width="140" Margin="0,0,8,8">
+                                <TextBlock Text="Marca" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <TextBox Text="{Binding FormBrand, UpdateSourceTrigger=PropertyChanged}"/>
+                            </StackPanel>
+                            <StackPanel Width="105" Margin="0,0,8,8">
+                                <TextBlock Text="Peso Inicial (g)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <TextBox Text="{Binding FormInitialGrams}"/>
+                            </StackPanel>
+                            <StackPanel Width="110" Margin="0,0,8,8">
+                                <TextBlock Text="Restante (g)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <TextBox Text="{Binding FormRemainingGrams}"/>
+                            </StackPanel>
+                            <StackPanel Width="75" Margin="0,0,8,8">
+                                <TextBlock Text="Rolos" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <TextBox Text="{Binding FormRollsCount}"/>
+                            </StackPanel>
+                            <StackPanel Width="100" Margin="0,0,8,8">
+                                <TextBlock Text="Preço/kg (R$)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <TextBox Text="{Binding FormPricePerKg}"/>
+                            </StackPanel>
+                            <StackPanel Width="85" Margin="0,0,8,8">
+                                <TextBlock Text="Diâmetro" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <TextBox Text="{Binding FormDiameterMm}"/>
+                            </StackPanel>
+                            <StackPanel Width="240" Margin="0,0,8,8">
+                                <TextBlock Text="Observações" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <TextBox Text="{Binding FormNotes}"/>
+                            </StackPanel>
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <Button Content="Salvar Filamento" Style="{StaticResource PrimaryButton}" Command="{Binding SaveFilamentCommand}" Margin="0,0,8,0"/>
+                            <Button Content="Limpar Formulário" Command="{Binding ClearFormCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Assistente de Troca de Cor -->
+                <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Assistente de Troca de Cor" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <TextBlock Text="Encontre rolos disponíveis próximos da cor desejada." FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,10"/>
+
+                        <WrapPanel Margin="0,0,0,10">
+                            <StackPanel Width="125" Margin="0,0,8,6">
+                                <TextBlock Text="Cor Desejada" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <fx:ColorPickerButton SelectedHex="{Binding DesiredSwapHex, Mode=TwoWay}"/>
+                            </StackPanel>
+                            <StackPanel Width="105" Margin="0,0,8,6">
+                                <TextBlock Text="Material" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <ComboBox ItemsSource="{Binding SwapMaterialOptions}" SelectedItem="{Binding DesiredSwapMaterial}"/>
+                            </StackPanel>
+                            <StackPanel Width="155" Margin="0,0,0,6">
+                                <TextBlock Text="Comparar AMS (opcional)" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <ComboBox ItemsSource="{Binding Printers}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding DesiredSwapPrinterId}"/>
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <ItemsControl ItemsSource="{Binding SwapSuggestions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource SurfaceElevatedBrush}" CornerRadius="8" Padding="9,7" Margin="0,0,0,5">
+                                        <DockPanel>
+                                            <Border Width="18" Height="18" CornerRadius="4" Margin="0,0,8,0"
+                                                    Background="{Binding Roll.ColorHex, Converter={StaticResource HexToBrush}}"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding SimilarityPercent, StringFormat={}{0:0}%}"
+                                                       FontWeight="Bold" FontSize="12" Foreground="{DynamicResource PrimaryBrush}" VerticalAlignment="Center"/>
+                                            <StackPanel>
+                                                <TextBlock FontSize="12" FontWeight="SemiBold">
+                                                    <Run Text="{Binding Roll.Material, Mode=OneWay}"/>
+                                                    <Run Text=" · "/>
+                                                    <Run Text="{Binding Roll.ColorName, Mode=OneWay}"/>
+                                                    <Run Text=" ("/>
+                                                    <Run Text="{Binding Roll.RemainingGrams, Mode=OneWay, StringFormat={}{0:0}g}"/>
+                                                    <Run Text=")"/>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding CompatibilityNote}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Search & Filters + Deduct amount -->
+            <DockPanel Margin="0,0,0,12">
+                <StackPanel Orientation="Horizontal">
+                    <TextBox Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" Width="210" Margin="0,0,8,0" ToolTip="Pesquisar por cor, HEX, marca ou material"/>
+                    <ComboBox ItemsSource="{Binding MaterialFilterOptions}" SelectedItem="{Binding FilterMaterial}" Width="110" Margin="0,0,8,0"/>
+                    <ComboBox ItemsSource="{Binding BrandOptions}" SelectedItem="{Binding FilterBrand}" Width="140" Margin="0,0,10,0"/>
+                    <CheckBox Content="Somente estoque baixo" IsChecked="{Binding OnlyLowStock}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Baixa rápida (g):" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox Text="{Binding DeductGramsInput}" Width="65" ToolTip="Quantidade em gramas para dar baixa no clique"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Visual Filament Cards -->
+            <ItemsControl ItemsSource="{Binding FilteredFilaments}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource CardBorder}" Width="335" Margin="0,0,12,12">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <Border Width="38" Height="38" CornerRadius="8" Margin="0,0,12,0"
+                                            Background="{Binding ColorHex, Converter={StaticResource HexToBrush}}"
+                                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"/>
+                                    <Border DockPanel.Dock="Right" CornerRadius="6" Padding="8,3" VerticalAlignment="Top"
+                                            Background="{DynamicResource SurfaceElevatedBrush}"
+                                            BorderBrush="{Binding AlertLevel, Converter={StaticResource StockAlertToBrush}}"
+                                            BorderThickness="1">
+                                        <TextBlock Text="{Binding AlertBadge}" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{Binding AlertLevel, Converter={StaticResource StockAlertToBrush}}"/>
+                                    </Border>
+                                    <StackPanel>
+                                        <TextBlock FontSize="14.5" FontWeight="Bold">
+                                            <Run Text="{Binding Material, Mode=OneWay}"/>
+                                            <Run Text=" · "/>
+                                            <Run Text="{Binding ColorName, Mode=OneWay}"/>
+                                        </TextBlock>
+                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}">
+                                            <Run Text="{Binding ColorHex, Mode=OneWay}"/>
+                                            <Run Text=" · "/>
+                                            <Run Text="{Binding Brand, Mode=OneWay}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <TextBlock Text="{Binding SummaryLine, Mode=OneWay}" FontSize="12" FontWeight="Medium"
+                                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
+
+                                <UniformGrid Columns="3" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="RESTANTE" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text="{Binding RemainingGrams, StringFormat={}{0:0} g}" FontSize="14" FontWeight="Bold"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="ROLOS" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text="{Binding RollsCount}" FontSize="14" FontWeight="Bold"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="PREÇO/KG" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text="{Binding PricePerKg, StringFormat=R$ {0:0.00}}" FontSize="14" FontWeight="Bold"/>
+                                    </StackPanel>
+                                </UniformGrid>
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Dar Baixa" Padding="10,5" Margin="0,0,6,0"
+                                            Command="{Binding DataContext.DeductConsumptionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"/>
+                                    <Button Content="Editar" Padding="10,5" Margin="0,0,6,0"
+                                            Command="{Binding DataContext.LoadForEditCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"/>
+                                    <Button Content="Excluir" Style="{StaticResource DangerButton}" Padding="10,5"
+                                            Command="{Binding DataContext.DeleteRollCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

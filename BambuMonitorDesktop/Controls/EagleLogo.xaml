@@ -1,0 +1,11 @@
+<UserControl x:Class="BambuMonitor.Controls.EagleLogo"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Rectangle x:Name="LogoRect"
+               Fill="{Binding LogoBrush, RelativeSource={RelativeSource AncestorType=UserControl}}"
+               SnapsToDevicePixels="True">
+        <Rectangle.OpacityMask>
+            <ImageBrush ImageSource="pack://application:,,,/Assets/eagle.png" Stretch="Uniform" />
+        </Rectangle.OpacityMask>
+    </Rectangle>
+</UserControl>

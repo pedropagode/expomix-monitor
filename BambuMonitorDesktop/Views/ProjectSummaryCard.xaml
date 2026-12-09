@@ -1,0 +1,140 @@
+<UserControl x:Class="BambuMonitor.Views.ProjectSummaryCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:fx="clr-namespace:BambuMonitor.Controls"
+             Width="760" FontFamily="Segoe UI">
+    <UserControl.Resources>
+        <!-- Paleta própria do cartão (independente do tema do app) para a imagem enviada ao cliente -->
+        <SolidColorBrush x:Key="ExpBg" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="ExpCard" Color="#F1F5F9"/>
+        <SolidColorBrush x:Key="ExpText" Color="#0F172A"/>
+        <SolidColorBrush x:Key="ExpMuted" Color="#64748B"/>
+        <SolidColorBrush x:Key="ExpTrack" Color="#E2E8F0"/>
+        <SolidColorBrush x:Key="ExpAccent" Color="#16A34A"/>
+
+        <Style x:Key="ExpTextStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource ExpText}"/>
+        </Style>
+        <Style x:Key="ExpMutedText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource ExpMuted}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+        </Style>
+        <Style x:Key="ExpBar" TargetType="ProgressBar">
+            <Setter Property="Height" Value="10"/>
+            <Setter Property="Background" Value="{DynamicResource ExpTrack}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ExpAccent}"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Border x:Name="Sheet" Background="{DynamicResource ExpBg}" Padding="30" CornerRadius="0">
+        <StackPanel>
+            <!-- Cabeçalho -->
+            <DockPanel Margin="0,0,0,22">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding DateDisplay}" Style="{StaticResource ExpMutedText}" VerticalAlignment="Top"/>
+                <StackPanel>
+                    <TextBlock Text="{Binding Title}" FontSize="28" FontWeight="Bold" Style="{StaticResource ExpTextStyle}"/>
+                    <TextBlock Text="{Binding ClientName, StringFormat=Cliente: {0}}" FontSize="13" Style="{StaticResource ExpMutedText}"
+                               Visibility="{Binding ClientName, Converter={StaticResource NullToVis}}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- KPIs -->
+            <UniformGrid Columns="4" Margin="0,0,0,20">
+                <Border Background="{DynamicResource ExpCard}" CornerRadius="10" Padding="14,12" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="QUANTIDADE" Style="{StaticResource ExpMutedText}" FontSize="10"/>
+                        <TextBlock Text="{Binding TotalPieces}" FontSize="24" FontWeight="Bold" Style="{StaticResource ExpTextStyle}"/>
+                        <TextBlock Text="peças" Style="{StaticResource ExpMutedText}"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="{DynamicResource ExpCard}" CornerRadius="10" Padding="14,12" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="PRODUÇÃO" Style="{StaticResource ExpMutedText}" FontSize="10"/>
+                        <TextBlock Text="{Binding ProgressDisplay}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ExpAccent}"/>
+                        <TextBlock Text="{Binding ReadyTotal, StringFormat={}{0} prontas}" Style="{StaticResource ExpMutedText}"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="{DynamicResource ExpCard}" CornerRadius="10" Padding="14,12" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="PRAZO ESTIMADO" Style="{StaticResource ExpMutedText}" FontSize="10"/>
+                        <TextBlock Text="{Binding DeliveryDisplay}" FontSize="15" FontWeight="Bold" Style="{StaticResource ExpTextStyle}" Margin="0,5,0,3" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding PrinterCount, StringFormat={}{0} impressoras}" Style="{StaticResource ExpMutedText}"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="{DynamicResource ExpCard}" CornerRadius="10" Padding="14,12">
+                    <StackPanel>
+                        <TextBlock Text="VALOR TOTAL" Style="{StaticResource ExpMutedText}" FontSize="10"/>
+                        <TextBlock Text="{Binding SalePriceDisplay}" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource ExpAccent}" Margin="0,3,0,0"/>
+                        <TextBlock Text="{Binding PricePerPieceDisplay, StringFormat={}{0} / peça}" Style="{StaticResource ExpMutedText}"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Andamento por lote -->
+            <TextBlock Text="Andamento por lote" FontSize="14" FontWeight="SemiBold" Style="{StaticResource ExpTextStyle}" Margin="0,0,0,8"/>
+            <ItemsControl ItemsSource="{Binding Lots}" Margin="0,0,0,18">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="150"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource ExpTextStyle}" VerticalAlignment="Center"/>
+                            <ProgressBar Grid.Column="1" Value="{Binding Percent, Mode=OneWay}" Maximum="100" Style="{StaticResource ExpBar}" Margin="0,0,12,0"/>
+                            <TextBlock Grid.Column="2" Style="{StaticResource ExpMutedText}" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                <Run Text="{Binding Display, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding StatusText, Mode=OneWay}"/>
+                            </TextBlock>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Tempo de produção -->
+            <StackPanel Visibility="{Binding ShowTimes, Converter={StaticResource BoolToVis}}" Margin="0,0,0,18">
+                <TextBlock Text="Tempo de produção" FontSize="14" FontWeight="SemiBold" Style="{StaticResource ExpTextStyle}" Margin="0,0,0,8"/>
+                <ItemsControl ItemsSource="{Binding TimeRows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,0,0,7">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="100"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Label}" Style="{StaticResource ExpMutedText}" FontSize="12" VerticalAlignment="Center"/>
+                                <ProgressBar Grid.Column="1" Value="{Binding Hours, Mode=OneWay}" Maximum="{Binding MaxHours, Mode=OneWay}" Style="{StaticResource ExpBar}" Margin="0,0,12,0"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Display}" Style="{StaticResource ExpTextStyle}" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- Custos (opcional: só aparece quando habilitado na exportação) -->
+            <StackPanel Visibility="{Binding ShowCosts, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Composição do valor" FontSize="14" FontWeight="SemiBold" Style="{StaticResource ExpTextStyle}" Margin="0,0,0,8"/>
+                <fx:SegmentBar Height="16" Segments="{Binding CostSegments}" TrackBrush="{DynamicResource ExpTrack}" Margin="0,0,0,8"/>
+                <ItemsControl ItemsSource="{Binding CostSegments}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,18,4">
+                                <Ellipse Width="9" Height="9" Fill="{Binding Hex, Converter={StaticResource HexToBrush}}" Margin="0,0,6,0"/>
+                                <TextBlock Style="{StaticResource ExpMutedText}" FontSize="12">
+                                    <Run Text="{Binding Label, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding ValueDisplay, Mode=OneWay}"/>
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <TextBlock Text="Valores e prazos estimados com base nos parâmetros informados." Style="{StaticResource ExpMutedText}"
+                       FontSize="10.5" Margin="0,18,0,0"/>
+        </StackPanel>
+    </Border>
+</UserControl>

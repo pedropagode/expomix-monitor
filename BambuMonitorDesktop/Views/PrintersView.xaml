@@ -1,0 +1,84 @@
+<UserControl x:Class="BambuMonitor.Views.PrintersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,12">
+        <StackPanel>
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Impressoras Cadastradas" FontSize="22" FontWeight="Bold"/>
+                    <TextBlock Text="Gerencie unidades reais e demonstrativas. Clique em uma impressora para abrir seu painel individual." FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                </StackPanel>
+                <Button DockPanel.Dock="Right" Content="Gerenciar Conexões LAN" Command="{Binding OpenConnectionsSettingsCommand}" VerticalAlignment="Center"/>
+            </DockPanel>
+
+            <!-- Quick Add Card -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Cadastrar nova impressora" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                    <WrapPanel>
+                        <StackPanel Width="180" Margin="0,0,10,8">
+                            <TextBlock Text="Nome" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Width="190" Margin="0,0,10,8">
+                            <TextBlock Text="Modelo" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox Text="Bambu Lab A1" IsReadOnly="True" Focusable="False" Opacity="0.8"/>
+                        </StackPanel>
+                        <StackPanel Width="140" Margin="0,0,10,8">
+                            <TextBlock Text="IP Local" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding NewIp, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Width="170" Margin="0,0,10,8">
+                            <TextBlock Text="Número de Série" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding NewSerial, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Width="145" Margin="0,0,10,8">
+                            <TextBlock Text="Código de Acesso LAN" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                            <PasswordBox x:Name="AccessCodeBox" PasswordChanged="AccessCodeBox_PasswordChanged"/>
+                        </StackPanel>
+                        <CheckBox Content="Criar como DEMO" IsChecked="{Binding NewAsDemo}" VerticalAlignment="Bottom" Margin="4,0,14,14"/>
+                        <Button Content="Adicionar Impressora" Style="{StaticResource PrimaryButton}" Command="{Binding AddPrinterCommand}" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Filter Bar -->
+            <DockPanel Margin="0,0,0,10">
+                <StackPanel Orientation="Horizontal">
+                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Width="240" Margin="0,0,10,0" ToolTip="Pesquisar por nome, IP ou serial"/>
+                    <ComboBox ItemsSource="{Binding ScopeOptions}" SelectedItem="{Binding FilterScope}" Width="165"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Fleet Table -->
+            <Border Style="{StaticResource CardBorder}" Padding="0">
+                <DataGrid ItemsSource="{Binding FilteredPrinters}" IsReadOnly="True">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="1.4*"/>
+                        <DataGridTextColumn Header="Modelo" Binding="{Binding Model}" Width="1.2*"/>
+                        <DataGridTextColumn Header="Origem" Binding="{Binding ConnectionType}" Width="*"/>
+                        <DataGridTextColumn Header="IP" Binding="{Binding IpAddress}" Width="135"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding StatusLabel}" Width="120"/>
+                        <DataGridTextColumn Header="Trabalho Atual" Binding="{Binding CurrentJobName}" Width="1.4*"/>
+                        <DataGridTextColumn Header="Progresso" Binding="{Binding ProgressDisplay}" Width="85"/>
+                        <DataGridTextColumn Header="Bico" Binding="{Binding NozzleDisplay}" Width="95"/>
+                        <DataGridTemplateColumn Header="Ações" Width="175">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="Abrir Painel" Padding="9,4" Margin="0,0,6,0"
+                                                Command="{Binding DataContext.OpenDetailCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"/>
+                                        <Button Content="Excluir" Style="{StaticResource DangerButton}" Padding="9,4"
+                                                Command="{Binding DataContext.DeletePrinterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

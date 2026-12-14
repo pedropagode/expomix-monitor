@@ -3,8 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,12">
         <StackPanel>
-            <DockPanel Margin="0,0,0,14">
-                <StackPanel>
+            <WrapPanel Margin="0,0,0,14">
+                <StackPanel Margin="0,0,20,8">
                     <TextBlock Text="Central de Alertas e Notificações" FontSize="22" FontWeight="Bold"/>
                     <TextBlock Text="Alertas deduplicados com gravidade, horário, origem e reconhecimento" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
                 </StackPanel>
@@ -12,11 +12,11 @@
                     <Button Content="Limpar reconhecidos" Command="{Binding ClearAcknowledgedCommand}" Margin="0,0,8,0" ToolTip="Remove apenas alertas já reconhecidos"/>
                     <Button Content="Reconhecer Todos" Style="{StaticResource PrimaryButton}" Command="{Binding AcknowledgeAllCommand}"/>
                 </StackPanel>
-            </DockPanel>
+            </WrapPanel>
 
             <!-- Summary + Filters -->
-            <DockPanel Margin="0,0,0,14">
-                <StackPanel Orientation="Horizontal">
+            <WrapPanel Margin="0,0,0,14">
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
                     <Border Style="{StaticResource CardBorder}" Padding="14,10" Margin="0,0,10,0">
                         <TextBlock FontWeight="SemiBold">
                             <Run Text="Pendentes: " Foreground="{DynamicResource TextMutedBrush}"/>
@@ -35,7 +35,7 @@
                     <ComboBox ItemsSource="{Binding SeverityOptions}" SelectedItem="{Binding SelectedSeverity}" Width="145" Margin="0,0,12,0"/>
                     <CheckBox Content="Somente não reconhecidos" IsChecked="{Binding OnlyUnacknowledged}"/>
                 </StackPanel>
-            </DockPanel>
+            </WrapPanel>
 
             <!-- Alerts List -->
             <ItemsControl ItemsSource="{Binding FilteredAlerts}">

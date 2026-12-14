@@ -29,9 +29,9 @@ public sealed class ComponentHealthService
         ("lube-x", "Lubrificação por eixo", "Eixo X", 0, 0, 0),
         ("lube-y", "Lubrificação por eixo", "Eixo Y", 0, 0, 0),
         ("lube-z", "Lubrificação por eixo", "Eixo Z (fusos)", 0, 0, 0),
-        ("clean-general", "Limpeza regular", "Limpeza geral (poeira e resíduos)", 20, 7, 0),
-        ("clean-bed", "Limpeza regular", "Limpeza da mesa de impressão", 10, 3, 0),
-        ("clean-nozzle", "Limpeza regular", "Bico e área do cortador", 30, 10, 0)
+        ("clean-general", "Limpeza regular", "Limpeza geral (poeira e resíduos)", 0, 30, 0),
+        ("clean-bed", "Limpeza regular", "Limpeza da mesa de impressão", 0, 30, 0),
+        ("clean-nozzle", "Limpeza regular", "Bico e área do cortador", 0, 30, 0)
     ];
 
     public ComponentHealthService(AppWorkspaceStore store, JsonStoreRepository json, AlertService alerts, JobAnalysisService analysis, AxisTravelService axisTravel)
@@ -48,7 +48,6 @@ public sealed class ComponentHealthService
         if (_started) return;
         _started = true;
         foreach (var i in _json.Load<List<ComponentHealthItem>>(StoreKey, () => [])) Items.Add(i);
-        CorrectAccidentalAxisXReset();
         _analysis.Start();
         EnsureDefaults();
         RecalculateAll();
@@ -113,6 +112,14 @@ public sealed class ComponentHealthService
             if (item.IntervalHours != 0 || item.IntervalDays != 0) changed = true;
             item.IntervalHours = 0;
             item.IntervalDays = 0;
+        }
+        foreach(var item in Items.Where(i=>i.Key is "clean-general" or "clean-bed" or "clean-nozzle"))
+        {
+            if(item.IntervalDays==30 && item.IntervalHours==0 && item.IntervalCuts==0)continue;
+            item.IntervalDays=30;
+            item.IntervalHours=0;
+            item.IntervalCuts=0;
+            changed=true;
         }
         if (changed)
         {
@@ -248,17 +255,6 @@ public sealed class ComponentHealthService
         }
     }
 
-    private void CorrectAccidentalAxisXReset()
-    {
-        var printer = _store.Printers.FirstOrDefault(p => p.Id == "0c8114b75e884c619ddf1c88e384853c" &&
-            p.Name.EndsWith(" - 4", StringComparison.Ordinal));
-        var item = Items.FirstOrDefault(i => printer != null && i.PrinterId == printer.Id && i.Key == "lube-x" &&
-            i.LastDoneAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) == "2026-12-10 13:42:17" &&
-            Math.Abs(i.LastDoneDistanceMillimeters - 26474.66) < 0.01);
-        if (item == null || item.AxisBaselineCleared) return;
-        RestoreAxisService(item);
-        App.Accounts?.Audit("Corrigiu o reset acidental do eixo X da A1 4, registrado em 10/12/2026 às 13:42:17.");
-    }
 
 
     public double GetDistanceSinceService(ComponentHealthItem item)

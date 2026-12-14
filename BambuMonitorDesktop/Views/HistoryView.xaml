@@ -73,7 +73,15 @@
                                                 <TextBlock Text="{Binding ConsumptionDetails}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                             </StackPanel>
                                             <TextBlock Grid.Row="4" Text="Arquivo / cortes" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
-                                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding AnalysisText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                            <DockPanel Grid.Row="4" Grid.Column="1" Margin="0,0,0,8">
+                                                <Button Style="{StaticResource GhostButton}" Click="OpenModel" Loaded="LoadPreview" DataContextChanged="PreviewChanged" Margin="0,0,14,0" Padding="6" ToolTip="Girar e ampliar o modelo">
+                                                    <StackPanel>
+                                                        <Image Width="150" Height="104" Stretch="Uniform"/>
+                                                        <TextBlock Text="Ver em 3D" HorizontalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                                <TextBlock Text="{Binding AnalysisText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                            </DockPanel>
                                             <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal">
                                                 <Button Content="Buscar G-code novamente"
                                                         Command="{Binding RetryGcodeSearchCommand}" HorizontalAlignment="Left"
@@ -112,8 +120,8 @@
 
             <!-- ===== Lista / calendário ===== -->
             <StackPanel Visibility="{Binding IsDayView, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}">
-            <DockPanel Margin="0,0,0,14">
-                <StackPanel>
+            <WrapPanel Margin="0,0,0,14">
+                <StackPanel Margin="0,0,20,8">
                     <TextBlock Text="Histórico, Relatórios e Calendário de Produção" FontSize="22" FontWeight="Bold"/>
                     <TextBlock Text="Consulte trabalhos concluídos, falhas, custos e exporte em CSV, Excel (.xlsx) ou PDF" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
                 </StackPanel>
@@ -122,7 +130,7 @@
                     <Button Content="Exportar Excel" Command="{Binding ExportExcelCommand}" Margin="0,0,6,0"/>
                     <Button Content="Exportar PDF" Style="{StaticResource PrimaryButton}" Command="{Binding ExportPdfCommand}"/>
                 </StackPanel>
-            </DockPanel>
+            </WrapPanel>
 
             <!-- Summary Strip -->
             <UniformGrid Columns="5" Margin="0,0,0,14">

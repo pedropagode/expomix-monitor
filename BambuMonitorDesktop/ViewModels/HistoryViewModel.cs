@@ -343,6 +343,14 @@ public partial class DayJobItem : ObservableObject
     }
 
     public bool IsAnalysisMissing => Analysis == null;
+    internal Task<string?> PreviewFile()=>_analysisService.PreviewFor(Job,Analysis,_printer);
+    internal async Task<string> ModelFile()
+    {
+        if(Analysis==null||Analysis.PrinterId!=Job.PrinterId||(!string.IsNullOrEmpty(Analysis.JobId)&&Analysis.JobId!=Job.Id))
+            throw new InvalidOperationException("Vincule o arquivo desta impressão primeiro.");
+        if(System.IO.File.Exists(Analysis.LocalFilePath))return Analysis.LocalFilePath;
+        return await _analysisService.EnsureLocalProjectAsync(Analysis,_printer,Job.JobName);
+    }
 
     partial void OnAnalysisChanged(GcodeAnalysis? value)
     {

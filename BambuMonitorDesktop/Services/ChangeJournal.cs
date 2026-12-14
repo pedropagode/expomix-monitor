@@ -5,7 +5,8 @@ using Microsoft.Data.Sqlite;
 
 namespace BambuMonitor.Services;
 
-public sealed record RecordedChange(string Id, DateTime At, string Actor, string Action, bool Reversed);
+public sealed record RecordedChange(string Id, DateTime At, string Actor, string Action, bool Reversed,
+    string? ReversedBy=null, string? ReversedAt=null);
 
 public sealed class ChangeJournal(AppDbContext db)
 {
@@ -50,6 +51,7 @@ public sealed class ChangeJournal(AppDbContext db)
                 Reversed INTEGER NOT NULL DEFAULT 0
             );
             CREATE INDEX IF NOT EXISTS IX_UserChanges_Operation ON UserChanges(OperationId);
+            CREATE TABLE IF NOT EXISTS UndoAudit(OperationId TEXT PRIMARY KEY, Username TEXT NOT NULL, AtUtc TEXT NOT NULL);
             """;
         cmd.ExecuteNonQuery();
     }
@@ -110,18 +112,19 @@ public sealed class ChangeJournal(AppDbContext db)
         using var conn = db.CreateConnection();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            SELECT OperationId,At,Actor,Action,Reversed FROM UserChanges
-            GROUP BY OperationId ORDER BY MAX(Sequence) DESC LIMIT 1500;
+            SELECT u.OperationId,u.At,u.Actor,u.Action,u.Reversed,a.Username,a.AtUtc FROM UserChanges u
+            LEFT JOIN UndoAudit a ON a.OperationId=u.OperationId
+            GROUP BY u.OperationId ORDER BY MAX(Sequence) DESC LIMIT 1500;
             """;
         using var r = cmd.ExecuteReader();
         var results = new List<RecordedChange>();
         while (r.Read())
             results.Add(new(r.GetString(0), DateTime.Parse(r.GetString(1)).ToLocalTime(), r.GetString(2),
-                r.GetString(3), r.GetInt32(4) != 0));
+                r.GetString(3), r.GetInt32(4) != 0,r.IsDBNull(5)?null:r.GetString(5),r.IsDBNull(6)?null:r.GetString(6)));
         return results;
     }
 
-    public IReadOnlyCollection<string> Undo(string id)
+    public IReadOnlyCollection<string> Undo(string id,bool remote=false)
     {
         if (App.Accounts?.IsAdmin != true) throw new InvalidOperationException("Apenas Admin pode desfazer alterações.");
         using var conn = db.CreateConnection();
@@ -142,8 +145,15 @@ public sealed class ChangeJournal(AppDbContext db)
                     reader.IsDBNull(3) ? null : reader.GetString(3)));
         }
         if (entries.Count == 0) throw new InvalidOperationException("Esta ação já foi desfeita ou não está disponível.");
+        if(remote && entries.Any(e=>e.Table is not ("Filaments" or "MaintenanceTasks" or "PrintJobs" or "Alerts")
+            && !(e.Table=="AppSettings" && e.Key=="store:projects")))
+            throw new InvalidOperationException("Desfaça esta alteração diretamente na central.");
         foreach (var entry in entries) Restore(conn, tx, entry);
         cmd.CommandText = "UPDATE UserChanges SET Reversed=1 WHERE OperationId=$id;";
+        cmd.ExecuteNonQuery();
+        cmd.CommandText="INSERT INTO UndoAudit VALUES($id,$actor,$time)";
+        cmd.Parameters.AddWithValue("$actor",App.Accounts.Current!.Username);
+        cmd.Parameters.AddWithValue("$time",DateTime.UtcNow.ToString("O"));
         cmd.ExecuteNonQuery();
         tx.Commit();
         App.Accounts.Audit($"Desfez a operação {id}.");

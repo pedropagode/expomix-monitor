@@ -17,7 +17,18 @@ public sealed class AccountSession(JsonStoreRepository repository, LoggingServic
     private List<LocalAccount> _accounts = [];
     private int _failures;
     private DateTime _retryAt;
-    public LocalAccount? Current { get; private set; }
+    [ThreadStatic] private static LocalAccount? remote;
+    private LocalAccount? local;
+    public LocalAccount? Current { get => remote ?? local; private set => local = value; }
+    internal LocalAccount? FindRemote(string name) => _accounts.FirstOrDefault(a => a.Username.Equals(name,StringComparison.OrdinalIgnoreCase));
+    internal static bool VerifyRemote(LocalAccount? account,string password) =>
+        CryptographicOperations.FixedTimeEquals(Hash(password,account?.Salt ?? new byte[32]),account?.PasswordHash ?? new byte[32]) && account != null;
+    internal T AsRemote<T>(LocalAccount account,Func<T> work)
+    {
+        if (!ReferenceEquals(account,FindRemote(account.Username))) throw new UnauthorizedAccessException();
+        remote = account;
+        try { return work(); } finally { remote = null; }
+    }
     public bool IsAdmin => Current?.IsAdmin == true;
     public string DisplayName => Current == null ? "Entrar" : $"{Current.Username} · {(IsAdmin ? "Admin" : "Visualizador")}";
     public event Action? Changed;
@@ -26,7 +37,10 @@ public sealed class AccountSession(JsonStoreRepository repository, LoggingServic
     {
         _accounts = repository.Load<List<LocalAccount>>(StoreKey, () => [], strict: true);
         if (_accounts.Count > 0) return;
-        _accounts = [Create("EXPOMIX", "230383", true), Create("Guest", "expomix", false)];
+        var initial = Environment.GetEnvironmentVariable("EXPOMIX_INITIAL_PASSWORD");
+        if (string.IsNullOrEmpty(initial) || initial.Length < 12)
+            throw new InvalidOperationException("Defina EXPOMIX_INITIAL_PASSWORD com pelo menos 12 caracteres para criar o primeiro administrador.");
+        _accounts = [Create("EXPOMIX",initial,true)];
         repository.Save(StoreKey, _accounts, strict: true);
     }
 

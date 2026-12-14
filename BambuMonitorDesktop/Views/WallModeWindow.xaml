@@ -79,7 +79,7 @@
                                     </StackPanel>
                                     <Border DockPanel.Dock="Right"
                                             Background="{Binding StatusBadgeColor, Converter={StaticResource StatusToBrush}, ConverterParameter=Soft}"
-                                            CornerRadius="6" Padding="8,3">
+                                            CornerRadius="6" Padding="10,5" HorizontalAlignment="Right" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding StatusLabel}" FontSize="12" FontWeight="SemiBold"
                                                    Foreground="{Binding StatusBadgeColor, Converter={StaticResource StatusToBrush}}"/>
                                     </Border>

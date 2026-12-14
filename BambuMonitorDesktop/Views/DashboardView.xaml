@@ -145,7 +145,7 @@
 
                                         <Border DockPanel.Dock="Right"
                                                 Background="{Binding StatusBadgeColor, Converter={StaticResource StatusToBrush}, ConverterParameter=Soft}"
-                                                CornerRadius="7" Padding="10,5" Margin="12,0,0,0" VerticalAlignment="Center" MaxWidth="150">
+                                                CornerRadius="7" Padding="11,6" Margin="12,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right">
                                             <TextBlock Text="{Binding StatusLabel}" FontSize="11.5" FontWeight="SemiBold"
                                                        Foreground="{Binding StatusBadgeColor, Converter={StaticResource StatusToBrush}}"/>
                                         </Border>

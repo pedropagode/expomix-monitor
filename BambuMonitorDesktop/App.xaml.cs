@@ -30,8 +30,32 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        bool centralMode=false;
+        bool clientMode=e.Args.Contains("--cliente");
+        bool testing=false;
+#if DEBUG
+        testing=e.Args.Contains("--teste-rede");
+#endif
+        if(!testing && !clientMode && !e.Args.Contains("--local"))
+        {
+            try { centralMode=await Task.Run(()=>CentralDiscovery.Default.IsCentral()); }
+            catch(Exception ex)
+            {
+                System.Windows.MessageBox.Show("Não foi possível identificar a central. Verifique a pasta compartilhada e abra novamente.\n"+ex.Message,"EXPOMIX BAMBU");
+                Shutdown(1);
+                return;
+            }
+            clientMode=!centralMode;
+        }
+        if (clientMode)
+        {
+            MainWindow = new NetworkClientWindow();
+            MainWindow.Closed += (_,_) => Shutdown();
+            MainWindow.Show();
+            return;
+        }
         var updateReceipt = Environment.GetEnvironmentVariable("EXPOMIX_UPDATE_RECEIPT");
-        var skipUpdate = !string.IsNullOrWhiteSpace(updateReceipt) || e.Args.Contains("--skip-update");
+        var skipUpdate = centralMode || !string.IsNullOrWhiteSpace(updateReceipt) || e.Args.Contains("--skip-update");
 
         // Impede duas instâncias simultâneas para o mesmo usuário do Windows.
         // O mutex permanece vivo durante toda a execução do aplicativo.
@@ -60,6 +84,17 @@ public partial class App : Application
 
         var services = new ServiceCollection();
         ConfigureServices(services);
+#if DEBUG
+        if(e.Args.Contains("--teste-rede"))
+        {
+            services.AddSingleton<AppDbContext>(s=>new AppDbContext(s.GetRequiredService<LoggingService>(),System.IO.Directory.CreateTempSubdirectory().FullName));
+            using var testProvider=services.BuildServiceProvider();
+            Accounts=testProvider.GetRequiredService<AccountSession>();
+            try { await NetworkCheck.Run(testProvider); Shutdown(0); }
+            catch(Exception ex){Console.Error.WriteLine(ex);Shutdown(9);}
+            return;
+        }
+#endif
         _serviceProvider = services.BuildServiceProvider();
 
         var logger = _serviceProvider.GetRequiredService<LoggingService>();
@@ -159,6 +194,12 @@ public partial class App : Application
             });
 
             MainWindow = _mainWindow;
+            if (centralMode)
+            {
+                var central = _serviceProvider.GetRequiredService<NetworkCentral>();
+                central.Start();
+                _mainWindow.Title += " • Central";
+            }
             if (!string.IsNullOrWhiteSpace(updateReceipt))
                 System.IO.File.WriteAllText(updateReceipt, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
             if (!startInTray && !(store.Settings.Windows.StartInTray && startMinimized))
@@ -200,6 +241,7 @@ public partial class App : Application
     private static void ConfigureServices(IServiceCollection services)
     {
         services.AddSingleton<LoggingService>();
+        services.AddSingleton<NetworkCentral>();
         services.AddSingleton<AccountSession>();
         services.AddSingleton<ChangeJournal>();
         services.AddSingleton<UpdateService>();

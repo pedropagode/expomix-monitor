@@ -1,4 +1,12 @@
-# EXPOMIX BAMBU
+# EXPOMIX BAMBU 3.0.0
+
+Para compilar esta edição pública, use .NET 10 no Windows. Antes do primeiro login em uma base vazia, defina `EXPOMIX_INITIAL_PASSWORD` com pelo menos 12 caracteres para a conta EXPOMIX. Remova a variável após criar o administrador e crie as demais contas pelo aplicativo.
+
+Configure `EXPOMIX_ARCHIVE_PATH` em cada PC com o mesmo caminho UNC, por exemplo `\\servidor\compartilhamento\EXPOMIX\Historico3MF`. O diretório pai recebe o cadastro da central e o registro compartilhado. Use uma pasta com acesso restrito à equipe.
+
+Abra primeiro no PC com o histórico original. A central registra sua identidade na pasta compartilhada e os demais PCs entram como clientes. Mantenha a central aberta. Para uso individual sem a rede, inicie com `--local`.
+
+A versão 3.0.0 inclui prévia 3D no histórico, registro compartilhado e limpeza geral, da mesa e do bico a cada 30 dias desde a última realização.
 
 Aplicativo Windows para acompanhar impressoras Bambu Lab na rede local, organizar a produção e relacionar cada impressão ao consumo de filamento, ao custo e à manutenção.
 

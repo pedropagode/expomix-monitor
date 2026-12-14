@@ -16,7 +16,7 @@ namespace BambuMonitor.Services;
 /// O arquivo é obtido (1) da impressora por FTPS na rede local (tentativa best-effort) ou (2) importado manualmente.
 /// O resultado fica em cache pelo nome do arquivo, então só precisa ser lido uma vez.
 /// </summary>
-public sealed class JobAnalysisService
+public sealed partial class JobAnalysisService
 {
     private const string StoreKey = "gcode-analysis";
     private static readonly Regex ChangeRx = new(@"^M620\s+S(\d+)A", RegexOptions.Compiled);
@@ -82,7 +82,7 @@ public sealed class JobAnalysisService
     public GcodeAnalysis? TryGetLinked(string jobId) => Analyses.FirstOrDefault(a => a.JobId == jobId);
 
     public GcodeAnalysis? TryGetForPrint(string jobId, string jobName, string printerId) =>
-        Analyses.FirstOrDefault(a => a.JobId == jobId) ?? TryGet(jobName, printerId);
+        Analyses.FirstOrDefault(a => a.JobId == jobId && a.PrinterId == printerId) ?? TryGet(jobName, printerId);
 
 
     public GcodeAnalysis? TryGet(string? jobName, string? printerId = null)
@@ -556,6 +556,7 @@ public sealed class JobAnalysisService
                 }
             }
             catch (Exception ex) { _logger.Warn("Gcode", $"Prévia do projeto indisponível: {ex.Message}"); }
+            await Task.Run(() => SharedPrintArchive.Publish(cachedPath, printer.Id, _logger));
             Store(result);
             _logger.Info("Gcode", $"Captura automática concluída: '{Path.GetFileName(remote)}' associado ao trabalho '{jobName}' ({printer.Name}). Cópia: {cachedPath}");
         }
@@ -606,6 +607,7 @@ public sealed class JobAnalysisService
             throw new InvalidDataException($"O arquivo '{Path.GetFileName(remote)}' foi baixado, mas não possui Metadata/plate_N.gcode.");
         }
 
+        await Task.Run(() => SharedPrintArchive.Publish(local, printer.Id, _logger));
         analysis.LocalFilePath = local;
         analysis.FileName = Path.GetFileName(remote);
         analysis.Source = "Impressora (FTPS — recuperação sob demanda)";
@@ -800,6 +802,15 @@ public sealed class JobAnalysisService
                 await ReadReplyAsync(ct); // 226
                 return list;
             }
+        }
+
+        public async Task<DateTime?> Modified(string path,CancellationToken ct)
+        {
+            if(path.Any(char.IsControl))return null;
+            var r=await SendAsync("MDTM "+path,ct);
+            return r.Code==213 && r.Text.Length>=18 && DateTime.TryParseExact(r.Text.Substring(4,14),
+                "yyyyMMddHHmmss",System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal|System.Globalization.DateTimeStyles.AdjustToUniversal,out var dt)?dt:null;
         }
 
         public async Task DownloadAsync(string remotePath, string localPath, CancellationToken ct)

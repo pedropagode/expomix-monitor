@@ -3,13 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,12">
         <StackPanel>
-            <DockPanel Margin="0,0,0,14">
-                <StackPanel>
+            <WrapPanel Margin="0,0,0,14">
+                <StackPanel Margin="0,0,20,8">
                     <TextBlock Text="Impressoras Cadastradas" FontSize="22" FontWeight="Bold"/>
                     <TextBlock Text="Cadastre uma impressora pela rede local com o IP, o número de série e o código de acesso LAN." FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
                 </StackPanel>
                 <Button DockPanel.Dock="Right" Content="Gerenciar Conexões LAN" Command="{Binding OpenConnectionsSettingsCommand}" VerticalAlignment="Center"/>
-            </DockPanel>
+            </WrapPanel>
 
             <!-- Quick Add Card -->
             <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">

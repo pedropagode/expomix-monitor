@@ -118,6 +118,34 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <Expander Header="Identificar filamentos Voolt3D" Margin="0,9,0,4">
+                            <StackPanel Margin="0,8,0,0">
+                                <TextBlock Text="Ajuste local para custo e estoque. A leitura da Bambu continua visível."
+                                           TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <ComboBox ItemsSource="{Binding AmsSlots}" DisplayMemberPath="SlotLabel" SelectedValuePath="SlotIndex"
+                                              SelectedValue="{Binding SelectedFilamentSlot}" Width="120" Margin="0,0,7,5"
+                                              AutomationProperties.Name="Slot da impressora"/>
+                                    <TextBox Text="{Binding SlotSearch, UpdateSourceTrigger=PropertyChanged}" Width="160" Margin="0,0,7,5"
+                                             ToolTip="Buscar cor, linha ou SKU no catálogo" AutomationProperties.Name="Buscar filamento"/>
+                                </WrapPanel>
+                                <TextBlock Text="Filamento principal (SKU do rolo)" Margin="0,3,0,4"/>
+                                <ComboBox ItemsSource="{Binding SlotProducts}" DisplayMemberPath="Label" SelectedItem="{Binding SelectedSlotFilament}"/>
+                                <TextBlock Text="Segunda cor do mesmo rolo (opcional)" Margin="0,8,0,4"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Limpar" Command="{Binding ClearSecondColorCommand}" Margin="6,0,0,0"/>
+                                    <ComboBox ItemsSource="{Binding SlotProducts}" DisplayMemberPath="Label" SelectedItem="{Binding SelectedSecondColor}"/>
+                                </DockPanel>
+                                <TextBlock Text="Cor no G-code, se for diferente (#HEX)" Margin="0,8,0,4"/>
+                                <TextBox Text="{Binding GcodeColorAlias}" MaxLength="9" Width="115" HorizontalAlignment="Left"/>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <Button Content="Salvar identificação" Command="{Binding SaveSlotAssignmentCommand}"
+                                            Style="{StaticResource PrimaryButton}" Margin="0,0,7,5"/>
+                                    <Button Content="Restaurar original" Command="{Binding RestoreSlotAssignmentCommand}" Margin="0,0,0,5"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding SlotStatus}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+                        </Expander>
                         <TextBlock Text="Nenhum slot AMS reportado pela telemetria atual."
                                    FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"
                                    Visibility="{Binding AmsSlots.Count, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}"/>
@@ -161,10 +189,6 @@
                             <StackPanel Margin="8,0,0,8">
                                 <TextBlock Text="Cor de Identificação" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
                                 <fx:ColorPickerButton SelectedHex="{Binding EditAccentHex, Mode=TwoWay}"/>
-                            </StackPanel>
-                            <StackPanel Margin="0,0,8,8">
-                                <TextBlock Text="Custo Filamento Padrão (R$/kg)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
-                                <TextBox Text="{Binding EditFilamentCostKg}"/>
                             </StackPanel>
                             <StackPanel Margin="8,0,0,8">
                                 <TextBlock Text="Material Padrão" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>

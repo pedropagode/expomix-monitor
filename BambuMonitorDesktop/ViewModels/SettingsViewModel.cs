@@ -32,11 +32,43 @@ public partial class SettingsViewModel : ObservableObject
     private readonly AppDbContext _db;
     private readonly LoggingService _logger;
     private bool _suppressLiveApply;
+    public bool CanEditSettings => App.Accounts?.IsAdmin == true;
+    [ObservableProperty] private string diagnosticsSummary = "Verifique o banco de dados, as conexões e o histórico.";
+
+    [RelayCommand]
+    private void RunDiagnostics()
+    {
+        var lines = new List<string>();
+        try
+        {
+            using var connection = _db.CreateConnection();
+            using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA quick_check(1);";
+            lines.Add(string.Equals(command.ExecuteScalar()?.ToString(), "ok", StringComparison.OrdinalIgnoreCase)
+                ? "Banco de dados íntegro." : "O SQLite detectou um problema de integridade.");
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Diagnóstico", "Falha ao verificar integridade.", ex);
+            lines.Add("Não foi possível verificar o banco. Veja o Registro para detalhes.");
+        }
+        if (_store.Printers.Count == 0) lines.Add("Nenhuma impressora cadastrada.");
+        foreach (var printer in _store.Printers)
+        {
+            var completed = _store.Jobs.Where(job => job.PrinterId == printer.Id && job.Outcome == JobOutcome.Completed).ToList();
+            var missingTravel = completed.Count(job => !job.AxisXMillimeters.HasValue);
+            var missingWeight = completed.Count(job => job.FilamentGrams <= 0);
+            lines.Add($"{printer.Name} · {printer.LanStateLabel} · {completed.Count} concluídas · {missingTravel} sem percurso · {missingWeight} sem peso");
+        }
+        DiagnosticsSummary = string.Join(Environment.NewLine, lines);
+        App.Accounts?.Audit("Executou diagnóstico local.");
+    }
+    private readonly HashSet<string> _pendingChangedSettings = new(StringComparer.Ordinal);
     private readonly DispatcherTimer _autoSave = new() { Interval = TimeSpan.FromMilliseconds(600) };
 
     private static readonly HashSet<string> AutoSaveProps =
     [
-        nameof(AppTitle), nameof(RefreshIntervalSeconds), nameof(DemoModeEnabled), nameof(AutoCollapseSidebar),
+        nameof(AppTitle), nameof(RefreshIntervalSeconds), nameof(AutoCollapseSidebar), nameof(ShowFullHistory),
         nameof(StartWithWindows), nameof(StartMinimized), nameof(StartInTray), nameof(MinimizeToTrayOnClose), nameof(MonitorInBackground),
         nameof(EnableWindowsNotifications), nameof(NotifyOnDisconnect), nameof(NotifyOnPrintFailed), nameof(NotifyOnPrintPaused),
         nameof(NotifyOnJobCompleted), nameof(NotifyOnAbnormalTemp), nameof(NotifyOnLowStock), nameof(NotifyOnMaintenanceDue),
@@ -46,7 +78,8 @@ public partial class SettingsViewModel : ObservableObject
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_suppressLiveApply || e.PropertyName == null || !AutoSaveProps.Contains(e.PropertyName)) return;
+        if (App.Accounts?.IsAdmin != true || _suppressLiveApply || e.PropertyName == null || !AutoSaveProps.Contains(e.PropertyName)) return;
+        _pendingChangedSettings.Add(e.PropertyName);
         AutoSaveStatus = "Salvando...";
         _autoSave.Stop();
         _autoSave.Start();
@@ -55,11 +88,12 @@ public partial class SettingsViewModel : ObservableObject
     /// <summary>Aplica e grava imediatamente (com debounce) qualquer ajuste geral, do Windows ou de notificações.</summary>
     private void ApplyAutoSave()
     {
+        if (App.Accounts?.IsAdmin != true) { _pendingChangedSettings.Clear(); return; }
         var s = _store.Settings;
         s.AppTitle = string.IsNullOrWhiteSpace(AppTitle) ? "EXPOMIX BAMBU" : AppTitle.Trim();
         s.RefreshIntervalSeconds = Math.Clamp(RefreshIntervalSeconds, 1, 60);
-        s.DemoModeEnabled = DemoModeEnabled;
         s.AutoCollapseSidebar = AutoCollapseSidebar;
+        s.ShowFullHistory = ShowFullHistory;
 
         s.Windows.StartWithWindows = StartWithWindows;
         s.Windows.StartMinimized = StartMinimized;
@@ -81,6 +115,11 @@ public partial class SettingsViewModel : ObservableObject
         UpdateStartupStatus(state);
 
         _store.SaveSettings(quiet: true);
+        if (_pendingChangedSettings.Count > 0)
+        {
+            App.Accounts.Audit("Alterou configurações · " + string.Join(", ", _pendingChangedSettings.OrderBy(x => x)));
+            _pendingChangedSettings.Clear();
+        }
         AutoSaveStatus = $"Salvo automaticamente às {DateTime.Now:HH:mm:ss}";
     }
 
@@ -92,7 +131,12 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenWindowsStartupSettings() => _windows.OpenWindowsStartupSettings();
+    private void OpenWindowsStartupSettings()
+    {
+        if (App.Accounts?.AllowAdmin("open windows startup settings") != true) return;
+        App.Accounts.Audit("Ação solicitada · open windows startup settings");
+        _windows.OpenWindowsStartupSettings();
+    }
 
     [RelayCommand]
     private void RecheckStartup() => UpdateStartupStatus();
@@ -102,7 +146,6 @@ public partial class SettingsViewModel : ObservableObject
     // General
     [ObservableProperty] private string appTitle = "EXPOMIX BAMBU";
     [ObservableProperty] private int refreshIntervalSeconds = 2;
-    [ObservableProperty] private bool demoModeEnabled = true;
 
     // Personalization - Theme & HEX Color Picker
     [ObservableProperty] private ThemePreset activeThemePreset = ThemePreset.DarkPremium;
@@ -139,6 +182,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool minimizeToTrayOnClose = true;
     [ObservableProperty] private bool monitorInBackground = true;
 
+    [ObservableProperty] private bool showFullHistory;
     [ObservableProperty] private bool autoCollapseSidebar = true;
     [ObservableProperty] private string startupStatus = string.Empty;
     [ObservableProperty] private bool startupNeedsAttention;
@@ -205,7 +249,7 @@ public partial class SettingsViewModel : ObservableObject
             ThemePresets.Add(new ThemePresetChoice
             {
                 Preset = preset,
-                Title = preset == ThemePreset.Custom ? "Custom Theme" : pal.Name,
+                Title = preset == ThemePreset.Custom ? "Tema Personalizado" : pal.Name,
                 PrimaryHex = pal.Primary,
                 BgHex = pal.Background,
                 SurfaceHex = pal.Surface
@@ -214,6 +258,13 @@ public partial class SettingsViewModel : ObservableObject
 
         _store.CollectionsReloaded += RefreshConnectionsList;
         _autoSave.Tick += (_, _) => { _autoSave.Stop(); ApplyAutoSave(); };
+        if (App.Accounts is { } accounts)
+            accounts.Changed += () =>
+            {
+                _autoSave.Stop();
+                _pendingChangedSettings.Clear();
+                OnPropertyChanged(nameof(CanEditSettings));
+            };
     }
 
     public void Refresh()
@@ -222,7 +273,6 @@ public partial class SettingsViewModel : ObservableObject
         var s = _store.Settings;
         AppTitle = s.AppTitle;
         RefreshIntervalSeconds = s.RefreshIntervalSeconds;
-        DemoModeEnabled = s.DemoModeEnabled;
         ActiveThemePreset = s.ActiveThemePreset;
 
         SavedCustomThemes.Clear();
@@ -233,6 +283,7 @@ public partial class SettingsViewModel : ObservableObject
 
         // Windows & Notifications
         AutoCollapseSidebar = s.AutoCollapseSidebar;
+        ShowFullHistory = s.ShowFullHistory;
         UpdateStartupStatus();
         StartWithWindows = s.Windows.StartWithWindows;
         StartMinimized = s.Windows.StartMinimized;
@@ -270,12 +321,12 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnActivePickerHexChanged(string value)
     {
-        if (_suppressLiveApply) return;
+        if (_suppressLiveApply || !CanEditSettings) return;
         if (!ThemeService.TryNormalizeHex(value, out var norm)) return;
 
         SetTargetHex(_store.Settings.Palette, SelectedColorTarget, norm);
         _store.Settings.ActiveThemePreset = ThemePreset.Custom;
-        _store.Settings.Palette.Name = "Custom Theme";
+        _store.Settings.Palette.Name = "Tema Personalizado";
         ActiveThemePreset = ThemePreset.Custom;
         _themeService.ApplyPalette(_store.Settings.Palette);
         _store.SaveSettings();
@@ -298,6 +349,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void SelectPresetTheme(ThemePresetChoice? choice)
     {
+        if (App.Accounts?.AllowAdmin("select preset theme") != true) return;
+        App.Accounts.Audit("Ação solicitada · select preset theme");
+       
         if (choice == null) return;
         if (choice.Preset == ThemePreset.Custom)
         {
@@ -324,6 +378,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void SaveCustomTheme()
     {
+        if (App.Accounts?.AllowAdmin("save custom theme") != true) return;
+        App.Accounts.Audit("Ação solicitada · save custom theme");
+       
         var name = string.IsNullOrWhiteSpace(CustomThemeName) ? $"Tema {SavedCustomThemes.Count + 1}" : CustomThemeName.Trim();
         var clone = _store.Settings.Palette.Clone();
         clone.Name = name;
@@ -339,6 +396,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void ApplySavedCustomTheme(ThemePalette? pal)
     {
+        if (App.Accounts?.AllowAdmin("apply saved custom theme") != true) return;
+        App.Accounts.Audit("Ação solicitada · apply saved custom theme");
+       
         if (pal == null) return;
         _store.Settings.Palette = pal.Clone();
         _store.Settings.ActiveThemePreset = ThemePreset.Custom;
@@ -355,6 +415,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void RestoreDefaultTheme()
     {
+        if (App.Accounts?.AllowAdmin("restore default theme") != true) return;
+        App.Accounts.Audit("Ação solicitada · restore default theme");
+       
         var pal = ThemeService.GetPresetPalette(ThemePreset.DarkPremium);
         _store.Settings.ActiveThemePreset = ThemePreset.DarkPremium;
         _store.Settings.Palette = pal;
@@ -372,6 +435,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void SaveLayoutPreferences()
     {
+        if (App.Accounts?.AllowAdmin("save layout preferences") != true) return;
+        App.Accounts.Audit("Ação solicitada · save layout preferences");
+       
         var l = _store.Settings.Layout;
         l.Density = SelectedDensity;
         l.ShowKpiTotal = ShowKpiTotal;
@@ -390,6 +456,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void MoveLayoutCardUp(DashboardCardConfig? card)
     {
+        if (App.Accounts?.AllowAdmin("move layout card up") != true) return;
+        App.Accounts.Audit("Ação solicitada · move layout card up");
+       
         if (card == null) return;
         var list = _store.Settings.Layout.Cards.OrderBy(c => c.Order).ToList();
         int idx = list.IndexOf(card);
@@ -403,6 +472,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void MoveLayoutCardDown(DashboardCardConfig? card)
     {
+        if (App.Accounts?.AllowAdmin("move layout card down") != true) return;
+        App.Accounts.Audit("Ação solicitada · move layout card down");
+       
         if (card == null) return;
         var list = _store.Settings.Layout.Cards.OrderBy(c => c.Order).ToList();
         int idx = list.IndexOf(card);
@@ -416,6 +488,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void ToggleLayoutCardSpan(DashboardCardConfig? card)
     {
+        if (App.Accounts?.AllowAdmin("toggle layout card span") != true) return;
+        App.Accounts.Audit("Ação solicitada · toggle layout card span");
+       
         if (card == null) return;
         card.ColumnSpan = card.ColumnSpan == 2 ? 1 : 2;
         _store.SaveSettings();
@@ -426,6 +501,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void RestoreDefaultLayout()
     {
+        if (App.Accounts?.AllowAdmin("restore default layout") != true) return;
+        App.Accounts.Audit("Ação solicitada · restore default layout");
+       
         _store.Settings.Layout = new DashboardLayoutConfig();
         _store.SaveSettings();
         LoadLayoutControls();
@@ -436,32 +514,15 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void SaveGeneralSettings()
     {
+        if (App.Accounts?.AllowAdmin("salvar preferências gerais") != true) return;
+        App.Accounts.Audit("Ação solicitada · salvar preferências gerais");
+       
         _store.Settings.AppTitle = string.IsNullOrWhiteSpace(AppTitle) ? "EXPOMIX BAMBU" : AppTitle.Trim();
         _store.Settings.RefreshIntervalSeconds = Math.Clamp(RefreshIntervalSeconds, 1, 60);
-        _store.Settings.DemoModeEnabled = DemoModeEnabled;
         _store.SaveSettings();
         _store.ReloadAllCollections();
     }
 
-    [RelayCommand]
-    private void RestoreDemoData()
-    {
-        var res = MessageBox.Show("Restaurar as impressoras e dados de demonstração? Seus dados reais não serão alterados.",
-            "Modo Demonstração", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (res != MessageBoxResult.Yes) return;
-        _store.RestoreDemo();
-        DemoModeEnabled = true;
-    }
-
-    [RelayCommand]
-    private void ClearDemoData()
-    {
-        var res = MessageBox.Show("Remover todas as impressoras, jobs e alertas marcados como DEMO?",
-            "Limpar DEMO", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (res != MessageBoxResult.Yes) return;
-        _store.ClearDemo();
-        DemoModeEnabled = false;
-    }
 
     // Connections & Pairing commands
     [RelayCommand]
@@ -479,6 +540,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task TestLanConnectionAsync()
     {
+        if (App.Accounts?.AllowAdmin("test lan connection") != true) return;
+        App.Accounts.Audit("Ação solicitada · test lan connection");
+       
         IsTestingConnection = true;
         ConnTestFeedback = "Testando conexão TLS/MQTT (porta 8883, somente leitura)...";
         try
@@ -498,6 +562,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task SaveRealConnectionAsync()
     {
+        if (App.Accounts?.AllowAdmin("salvar conexão LAN") != true) return;
+        App.Accounts.Audit("Ação solicitada · salvar conexão LAN");
+       
         if (string.IsNullOrWhiteSpace(ConnName) || string.IsNullOrWhiteSpace(ConnIp) || string.IsNullOrWhiteSpace(ConnSerial))
         {
             _store.NotifyToast("Informe Nome, IP e Número de Série para cadastrar a impressora real.", isError: true);
@@ -520,6 +587,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task ReconnectPrinterAsync(PrinterModel? printer)
     {
+        if (App.Accounts?.AllowAdmin("reconnect printer") != true) return;
+        App.Accounts.Audit("Ação solicitada · reconnect printer");
+       
         var p = printer ?? SelectedConnectionPrinter;
         if (p == null || p.IsDemo) return;
         p.IsMonitoringEnabled = true;
@@ -530,6 +600,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task DisconnectPrinterAsync(PrinterModel? printer)
     {
+        if (App.Accounts?.AllowAdmin("disconnect printer") != true) return;
+        App.Accounts.Audit("Ação solicitada · disconnect printer");
+       
         var p = printer ?? SelectedConnectionPrinter;
         if (p == null || p.IsDemo) return;
         await _mqtt.StopMonitoringAsync(p.Id);
@@ -544,6 +617,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task RemoveRealPrinterAsync(PrinterModel? printer)
     {
+        if (App.Accounts?.AllowAdmin("remove real printer") != true) return;
+        App.Accounts.Audit("Ação solicitada · remove real printer");
+       
         var p = printer ?? SelectedConnectionPrinter;
         if (p == null || p.IsDemo) return;
         var res = MessageBox.Show($"Remover impressora real '{p.Name}'?", "Confirmar remoção",
@@ -557,6 +633,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void SaveWindowsAndNotificationPreferences()
     {
+        if (App.Accounts?.AllowAdmin("save windows and notification preferences") != true) return;
+        App.Accounts.Audit("Ação solicitada · save windows and notification preferences");
+       
         var s = _store.Settings;
         s.Windows.StartWithWindows = StartWithWindows;
         s.Windows.StartMinimized = StartMinimized;
@@ -581,6 +660,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void BackupDatabase()
     {
+        if (App.Accounts?.AllowAdmin("criar backup") != true) return;
+        App.Accounts.Audit("Ação solicitada · criar backup");
+       
         var dlg = new SaveFileDialog
         {
             Filter = "Banco SQLite (*.db)|*.db",
@@ -596,6 +678,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void RestoreDatabase()
     {
+        if (App.Accounts?.AllowAdmin("restaurar banco de dados") != true) return;
+        App.Accounts.Audit("Ação solicitada · restaurar banco de dados");
+       
         var dlg = new OpenFileDialog
         {
             Filter = "Banco SQLite (*.db)|*.db"
@@ -603,7 +688,7 @@ public partial class SettingsViewModel : ObservableObject
         if (dlg.ShowDialog() != true) return;
 
         var res = MessageBox.Show(
-            "Restaurar o backup substituirá os dados atuais (um snapshot de segurança será salvo antes). Continuar?",
+"Restaurar o backup substituirá os dados atuais e fechará o aplicativo. Uma cópia de segurança será criada. Abra o app novamente após a restauração. Continuar?",
             "Restaurar Banco",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
@@ -612,9 +697,12 @@ public partial class SettingsViewModel : ObservableObject
         try
         {
             _db.RestoreBackup(dlg.FileName);
-            _store.ReloadAllCollections();
-            Refresh();
-            _themeService.ApplyPalette(_store.Settings.Palette);
+            App.Accounts?.Audit("Restaurou o banco de dados a partir de um backup local.");
+            if (System.Windows.Application.Current is App app)
+            {
+                app.ExitAfterRestoringDatabase();
+                return;
+            }
             _store.NotifyToast("Banco restaurado com sucesso.");
         }
         catch (Exception ex)
@@ -626,6 +714,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void OpenLogsFolder()
     {
+        if (App.Accounts?.AllowAdmin("open logs folder") != true) return;
+        App.Accounts.Audit("Ação solicitada · open logs folder");
+       
         try
         {
             Process.Start(new ProcessStartInfo

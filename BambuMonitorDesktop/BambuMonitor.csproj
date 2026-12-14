@@ -9,7 +9,7 @@
     <AssemblyName>BambuMonitor</AssemblyName>
     <RootNamespace>BambuMonitor</RootNamespace>
     <ApplicationIcon>Assets\eagle.ico</ApplicationIcon>
-    <Version>2.6.1</Version>
+    <Version>2.9.1</Version>
     <AssemblyTitle>EXPOMIX BAMBU Desktop</AssemblyTitle>
     <Product>EXPOMIX BAMBU</Product>
     <Description>Monitoramento, gerenciamento e manutenção profissional para impressoras 3D Bambu Lab A1</Description>
@@ -17,6 +17,7 @@
 
   <!-- Configuração e instalador do updater ficam dentro do assembly e, portanto, do EXE único. -->
   <ItemGroup>
+    <EmbeddedResource Include="Assets\VooltCatalog.json" LogicalName="BambuMonitor.Assets.VooltCatalog.json" Condition="Exists('Assets/VooltCatalog.json')" />
     <EmbeddedResource Include="Update\UpdateConfig.json" LogicalName="BambuMonitor.Update.UpdateConfig.json" />
     <EmbeddedResource Include="Update\apply-update.ps1" LogicalName="BambuMonitor.Update.apply-update.ps1" />
   </ItemGroup>

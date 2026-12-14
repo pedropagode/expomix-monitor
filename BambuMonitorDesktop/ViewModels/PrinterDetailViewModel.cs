@@ -16,6 +16,81 @@ public partial class PrinterDetailViewModel : ObservableObject
     private readonly BambuLanMqttService _mqtt;
     private readonly SecretProtectionService _secrets;
     private readonly JobAnalysisService _jobAnalysis;
+    private readonly PrinterFilamentAssignments _assignments;
+
+    [ObservableProperty] private int selectedFilamentSlot;
+    [ObservableProperty] private VooltProduct? selectedSlotFilament;
+    [ObservableProperty] private VooltProduct? selectedSecondColor;
+    [ObservableProperty] private string gcodeColorAlias = "";
+    [ObservableProperty] private string slotStatus = "";
+    [ObservableProperty] private string slotSearch = "";
+    public ObservableCollection<VooltProduct> SlotProducts { get; } = [];
+
+    partial void OnSlotSearchChanged(string value) => LoadSlotProducts();
+    partial void OnSelectedFilamentSlotChanged(int value) => LoadSlotAssignment();
+
+    private void LoadSlotProducts()
+    {
+        var query = SlotSearch.Trim();
+        var selected = SelectedSlotFilament;
+        var second = SelectedSecondColor;
+        SlotProducts.Clear();
+        foreach (var p in _assignments.Products().Where(p => p == selected || p == second ||
+            p.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || p.Sku.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            SlotProducts.Add(p);
+        SelectedSlotFilament = selected;
+        SelectedSecondColor = second;
+    }
+
+    private void LoadSlotAssignment()
+    {
+        if (Printer is not { } printer || SelectedFilamentSlot <= 0) return;
+        var custom = _assignments.Get(printer, SelectedFilamentSlot);
+        var native = printer.AmsSlots.FirstOrDefault(s => s.SlotIndex == SelectedFilamentSlot);
+        SelectedSlotFilament = custom?.Primary;
+        SelectedSecondColor = custom?.Secondary;
+        GcodeColorAlias = custom?.GcodeHex ?? "";
+        LoadSlotProducts();
+        SlotStatus = $"Bambu: {native?.Material ?? "—"} · {native?.ReportedColorHex ?? "cor não informada"}" +
+            (custom == null ? "" : $" | Cadastro local: {custom.Primary.Color}" +
+                (custom.Secondary == null ? "" : $" / {custom.Secondary.Color}"));
+    }
+
+    [RelayCommand]
+    private void SaveSlotAssignment()
+    {
+        if (Printer == null || SelectedFilamentSlot <= 0 || SelectedSlotFilament == null ||
+            App.Accounts?.AllowAdmin("identificar filamento na impressora") != true) return;
+        var alias = FilamentProfiles.Hex(GcodeColorAlias);
+        if (!string.IsNullOrWhiteSpace(GcodeColorAlias) && alias == null)
+        {
+            _store.NotifyToast("A cor do G-code deve estar em hexadecimal, por exemplo #FEC600.", true);
+            return;
+        }
+        try
+        {
+            _assignments.Set(Printer, SelectedFilamentSlot, SelectedSlotFilament, SelectedSecondColor, alias);
+            LoadSlotAssignment();
+            _store.NotifyToast("Identificação de filamento salva neste aplicativo.");
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { _store.NotifyToast(ex.Message, true); }
+    }
+
+    [RelayCommand]
+    private void RestoreSlotAssignment()
+    {
+        if (Printer == null || SelectedFilamentSlot <= 0 ||
+            App.Accounts?.AllowAdmin("restaurar identificação do filamento") != true) return;
+        try
+        {
+            _assignments.Set(Printer, SelectedFilamentSlot, null, null);
+            LoadSlotAssignment();
+        }
+        catch (InvalidOperationException ex) { _store.NotifyToast(ex.Message, true); }
+    }
+
+    [RelayCommand]
+    private void ClearSecondColor() => SelectedSecondColor = null;
 
     [ObservableProperty] private PrinterModel? printer;
     [ObservableProperty] private string editName = string.Empty;
@@ -25,7 +100,6 @@ public partial class PrinterDetailViewModel : ObservableObject
     [ObservableProperty] private string editSerial = string.Empty;
     [ObservableProperty] private string editNewAccessCode = string.Empty;
     [ObservableProperty] private string editAccentHex = "#3B82F6";
-    [ObservableProperty] private double editFilamentCostKg = 110;
     [ObservableProperty] private string editDefaultMaterial = "PLA";
     [ObservableProperty] private double editPowerWatts = 120;
     [ObservableProperty] private int editDisconnectSec = 60;
@@ -39,6 +113,10 @@ public partial class PrinterDetailViewModel : ObservableObject
     [ObservableProperty] private string connectionTestResult = string.Empty;
 
     [ObservableProperty] private ISeries[] tempChartSeries = [];
+    private readonly ObservableCollection<double> _nozzleValues = [];
+    private readonly ObservableCollection<double> _bedValues = [];
+    private DateTime _lastTempPoint = DateTime.MinValue;
+    private string _tempPrinterId = string.Empty;
     [ObservableProperty] private Axis[] tempChartXAxes = [new Axis { IsVisible = false }];
     [ObservableProperty] private Axis[] tempChartYAxes = [new Axis()];
 
@@ -54,18 +132,25 @@ public partial class PrinterDetailViewModel : ObservableObject
         AppWorkspaceStore store,
         BambuLanMqttService mqtt,
         SecretProtectionService secrets,
-        JobAnalysisService jobAnalysis)
+        JobAnalysisService jobAnalysis, PrinterFilamentAssignments assignments)
     {
         _store = store;
         _mqtt = mqtt;
         _secrets = secrets;
         _jobAnalysis = jobAnalysis;
+        _assignments = assignments;
         _store.StateTicked += RefreshLiveSection;
     }
 
     public void LoadPrinter(PrinterModel target)
     {
         Printer = target;
+        SelectedFilamentSlot = 0;
+        SlotStatus = "";
+        SelectedSlotFilament = null;
+        SelectedSecondColor = null;
+        GcodeColorAlias = "";
+        LoadSlotProducts();
         EditName = target.Name;
         EditTagCode = target.TagCode;
         EditModel = target.Model;
@@ -73,7 +158,6 @@ public partial class PrinterDetailViewModel : ObservableObject
         EditSerial = target.SerialNumber;
         EditNewAccessCode = string.Empty;
         EditAccentHex = target.AccentColorHex;
-        EditFilamentCostKg = target.DefaultFilamentCostPerKg;
         EditDefaultMaterial = target.DefaultMaterial;
         EditPowerWatts = target.PowerWatts;
         EditDisconnectSec = target.DisconnectAlertSeconds;
@@ -98,6 +182,7 @@ public partial class PrinterDetailViewModel : ObservableObject
 
         AmsSlots.Clear();
         foreach (var s in Printer.AmsSlots) AmsSlots.Add(s);
+        if (SelectedFilamentSlot == 0) SelectedFilamentSlot = AmsSlots.FirstOrDefault()?.SlotIndex ?? 0;
 
         PrinterJobs.Clear();
         foreach (var j in _store.Jobs.Where(x => x.PrinterId == Printer.Id).Take(60))
@@ -119,40 +204,59 @@ public partial class PrinterDetailViewModel : ObservableObject
     private void RefreshLiveSection()
     {
         if (Printer == null) return;
-
+        foreach (var removed in AmsSlots.Where(s => !Printer.AmsSlots.Any(p => p.SlotIndex == s.SlotIndex)).ToList())
+            AmsSlots.Remove(removed);
+        foreach (var slot in Printer.AmsSlots)
+        {
+            var current = AmsSlots.FirstOrDefault(s => s.SlotIndex == slot.SlotIndex);
+            if (current == null) { AmsSlots.Add(slot); continue; }
+            current.Material = slot.Material;
+            current.ColorName = slot.ColorName;
+            current.ColorHex = slot.ColorHex;
+            current.RemainingPercent = slot.RemainingPercent;
+            current.IsActive = slot.IsActive;
+            current.IsAvailable = slot.IsAvailable;
+            current.ReportedColorHex = slot.ReportedColorHex;
+        }
+        if (SelectedFilamentSlot == 0) SelectedFilamentSlot = AmsSlots.FirstOrDefault()?.SlotIndex ?? 0;
         var pal = _store.Settings.Palette;
         var textColor = ToSkColor(pal.TextMuted);
         var borderColor = ToSkColor(pal.Border);
+        var points = Printer.RecentTelemetry.OrderBy(x => x.Timestamp).TakeLast(120).ToList();
+        if (points.Count == 0) return;
 
-        var pts = Printer.RecentTelemetry;
-        if (pts.Count > 0)
+        // Uma série persistente por impressora; telemetria nova só acrescenta pontos.
+        if (TempChartSeries.Length != 2 || _tempPrinterId != Printer.Id)
         {
+            _nozzleValues.Clear(); _bedValues.Clear();
+            _lastTempPoint = DateTime.MinValue;
+            _tempPrinterId = Printer.Id;
             TempChartSeries =
             [
-                new LineSeries<double>
-                {
-                    Name = "Bico (°C)",
-                    Values = pts.Select(x => x.NozzleTemp ?? 0).ToArray(),
-                    Stroke = new SolidColorPaint(ToSkColor(pal.StatusError), 2.3f),
-                    Fill = null,
-                    GeometrySize = 0
-                },
-                new LineSeries<double>
-                {
-                    Name = "Mesa (°C)",
-                    Values = pts.Select(x => x.BedTemp ?? 0).ToArray(),
-                    Stroke = new SolidColorPaint(ToSkColor(pal.Secondary), 2.3f),
-                    Fill = null,
-                    GeometrySize = 0
-                }
+                new LineSeries<double> { Name = "Bico (°C)", Values = _nozzleValues,
+                    Stroke = new SolidColorPaint(ToSkColor(pal.StatusError), 2.3f), Fill = null, GeometrySize = 0, LineSmoothness = 0.45 },
+                new LineSeries<double> { Name = "Mesa (°C)", Values = _bedValues,
+                    Stroke = new SolidColorPaint(ToSkColor(pal.Secondary), 2.3f), Fill = null, GeometrySize = 0, LineSmoothness = 0.45 }
             ];
             TempChartYAxes = [ChartAxes.Value(textColor, borderColor)];
         }
+
+        foreach (var point in points.Where(x => x.Timestamp > _lastTempPoint))
+        {
+            _nozzleValues.Add(point.NozzleTemp ?? 0);
+            _bedValues.Add(point.BedTemp ?? 0);
+            _lastTempPoint = point.Timestamp;
+        }
+        while (_nozzleValues.Count > 120) _nozzleValues.RemoveAt(0);
+        while (_bedValues.Count > 120) _bedValues.RemoveAt(0);
     }
 
     [RelayCommand]
     private async Task SaveSettingsAsync()
     {
+        if (App.Accounts?.AllowAdmin("salvar ajustes da impressora") != true) return;
+        App.Accounts.Audit("Ação solicitada · salvar ajustes da impressora");
+       
         if (Printer == null) return;
         if (string.IsNullOrWhiteSpace(EditName))
         {
@@ -167,7 +271,6 @@ public partial class PrinterDetailViewModel : ObservableObject
         Printer.SerialNumber = EditSerial.Trim();
         if (ThemeService.TryNormalizeHex(EditAccentHex, out var norm))
             Printer.AccentColorHex = norm;
-        Printer.DefaultFilamentCostPerKg = Math.Max(0, EditFilamentCostKg);
         Printer.DefaultMaterial = EditDefaultMaterial;
         Printer.PowerWatts = Math.Max(10, EditPowerWatts);
         Printer.DisconnectAlertSeconds = Math.Clamp(EditDisconnectSec, 10, 3600);
@@ -187,6 +290,9 @@ public partial class PrinterDetailViewModel : ObservableObject
     [RelayCommand]
     private async Task TestLanConnectionAsync()
     {
+        if (App.Accounts?.AllowAdmin("test lan connection") != true) return;
+        App.Accounts.Audit("Ação solicitada · test lan connection");
+       
         if (Printer == null) return;
         if (Printer.IsDemo)
         {
@@ -203,6 +309,9 @@ public partial class PrinterDetailViewModel : ObservableObject
     [RelayCommand]
     private async Task TestFtpsConnectionAsync()
     {
+        if (App.Accounts?.AllowAdmin("test ftps connection") != true) return;
+        App.Accounts.Audit("Ação solicitada · test ftps connection");
+       
         if (Printer == null) return;
         if (Printer.IsDemo)
         {

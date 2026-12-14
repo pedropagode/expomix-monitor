@@ -13,16 +13,14 @@ public sealed class CostCalculationService
         double? overridePricePerKg = null,
         bool isConsumptionEstimated = true)
     {
-        double priceKg = overridePricePerKg
-            ?? (settings.MaterialPricesPerKg.TryGetValue(material, out var matPrice) ? matPrice
-                : printer?.DefaultFilamentCostPerKg ?? 110.0);
+        double priceKg = overridePricePerKg ?? 0;
 
         double filamentCost = (Math.Max(0, filamentGrams) / 1000.0) * priceKg;
         double hours = Math.Max(0, durationMinutes) / 60.0;
         double watts = printer?.PowerWatts > 0 ? printer.PowerWatts : settings.DefaultPrinterWatts;
         double energyKwh = (watts / 1000.0) * hours;
         double energyCost = energyKwh * Math.Max(0, settings.EnergyPricePerKwh);
-        double operationalCost = hours * Math.Max(0, settings.OperationalCostPerHour);
+        double operationalCost = 0; // custo operacional removido: contabiliza somente filamento e energia.
 
         return (
             Math.Round(filamentCost, 2),

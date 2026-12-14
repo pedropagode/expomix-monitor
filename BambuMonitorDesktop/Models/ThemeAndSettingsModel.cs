@@ -9,7 +9,10 @@ public enum ThemePreset
     IndustrialGreen,
     MidnightBlue,
     PurpleNeon,
-    Custom
+    Custom,
+    Sakura,
+    Arctic,
+    Copper
 }
 
 public enum LayoutDensity
@@ -84,15 +87,6 @@ public class CostSettings
     public double DefaultIdleWatts { get; set; } = 10.0;
     /// <summary>Quando verdadeiro, o custo de energia também considera o tempo ligado sem imprimir.</summary>
     public bool CountIdleEnergy { get; set; } = true;
-    public Dictionary<string, double> MaterialPricesPerKg { get; set; } = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["PLA"] = 105.0,
-        ["PETG"] = 120.0,
-        ["ABS"] = 130.0,
-        ["TPU"] = 165.0,
-        ["ASA"] = 155.0,
-        ["PA"] = 260.0
-    };
 }
 
 public class NotificationPreferences
@@ -127,6 +121,7 @@ public class AppSettings
     public bool DemoModeEnabled { get; set; } = true;
     public bool DemoSeededOnce { get; set; }
     public bool SidebarCollapsed { get; set; }
+    public bool ShowFullHistory { get; set; }
     public bool AutoCollapseSidebar { get; set; } = true;
     public DashboardLayoutConfig Layout { get; set; } = new();
     public CostSettings Costs { get; set; } = new();

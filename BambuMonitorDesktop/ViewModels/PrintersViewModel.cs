@@ -12,7 +12,6 @@ public partial class PrintersViewModel : ObservableObject
 {
     private readonly AppWorkspaceStore _store;
 
-    [ObservableProperty] private string filterScope = "Todas";
     [ObservableProperty] private string searchText = string.Empty;
 
     // Quick add form
@@ -21,10 +20,9 @@ public partial class PrintersViewModel : ObservableObject
     [ObservableProperty] private string newIp = string.Empty;
     [ObservableProperty] private string newSerial = string.Empty;
     [ObservableProperty] private string newAccessCode = string.Empty;
-    [ObservableProperty] private bool newAsDemo;
 
+    public ObservableCollection<PrinterModel> Printers => _store.Printers;
     public ObservableCollection<PrinterModel> FilteredPrinters { get; } = [];
-    public string[] ScopeOptions { get; } = ["Todas", "Somente Reais", "Somente DEMO"];
     public string[] ModelOptions { get; } = ["Bambu Lab A1"];
 
     public event Action<PrinterModel>? PrinterSelected;
@@ -37,7 +35,6 @@ public partial class PrintersViewModel : ObservableObject
         _store.StateTicked += RefreshFilterKeepSelection;
     }
 
-    partial void OnFilterScopeChanged(string value) => Refresh();
     partial void OnSearchTextChanged(string value) => Refresh();
 
     public void Refresh()
@@ -45,8 +42,6 @@ public partial class PrintersViewModel : ObservableObject
         FilteredPrinters.Clear();
         var items = _store.Printers.Where(p =>
         {
-            if (FilterScope == "Somente Reais" && p.IsDemo) return false;
-            if (FilterScope == "Somente DEMO" && !p.IsDemo) return false;
             if (!string.IsNullOrWhiteSpace(SearchText))
             {
                 return p.Name.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
@@ -67,9 +62,19 @@ public partial class PrintersViewModel : ObservableObject
     [RelayCommand]
     private async Task AddPrinterAsync()
     {
+        if (App.Accounts?.AllowAdmin("add printer") != true) return;
+        App.Accounts.Audit("Ação solicitada · add printer");
+       
         if (string.IsNullOrWhiteSpace(NewName))
         {
             _store.NotifyToast("Informe o nome da impressora.", isError: true);
+            return;
+        }
+
+        if (!System.Net.IPAddress.TryParse(NewIp.Trim(), out _) ||
+            string.IsNullOrWhiteSpace(NewSerial) || string.IsNullOrWhiteSpace(NewAccessCode))
+        {
+            _store.NotifyToast("Informe o IP local, o número de série e o código de acesso LAN.", isError: true);
             return;
         }
 
@@ -77,22 +82,20 @@ public partial class PrintersViewModel : ObservableObject
         {
             Name = NewName.Trim(),
             Model = NewModel,
-            IpAddress = NewAsDemo ? "192.168.1.199 (DEMO)" : NewIp.Trim(),
-            SerialNumber = NewAsDemo ? $"DEMO-{DateTime.Now:HHmmss}" : NewSerial.Trim(),
-            ConnectionType = NewAsDemo ? "Simulação DEMO" : "LAN (MQTT/TLS)",
-            IsDemo = NewAsDemo,
-            Status = NewAsDemo ? PrinterStatus.Idle : PrinterStatus.Disconnected,
-            StatusLabel = NewAsDemo ? "Ociosa" : "Aguardando conexão",
-            LanState = NewAsDemo ? LanConnectionState.Connected : LanConnectionState.Disconnected,
-            LanStateLabel = NewAsDemo ? "Simulação DEMO" : "Desconectado"
+            IpAddress = NewIp.Trim(),
+            SerialNumber = NewSerial.Trim(),
+            ConnectionType = "LAN (MQTT/TLS)",
+            Status = PrinterStatus.Disconnected,
+            StatusLabel = "Aguardando conexão",
+            LanState = LanConnectionState.Disconnected,
+            LanStateLabel = "Desconectado"
         };
 
-        await _store.SavePrinterAsync(printer, NewAsDemo ? null : NewAccessCode);
+        await _store.SavePrinterAsync(printer, NewAccessCode);
         NewName = string.Empty;
         NewIp = string.Empty;
         NewSerial = string.Empty;
         NewAccessCode = string.Empty;
-        NewAsDemo = false;
         Refresh();
     }
 
@@ -108,6 +111,9 @@ public partial class PrintersViewModel : ObservableObject
     [RelayCommand]
     private async Task DeletePrinterAsync(PrinterModel? printer)
     {
+        if (App.Accounts?.AllowAdmin("delete printer") != true) return;
+        App.Accounts.Audit("Ação solicitada · delete printer");
+       
         if (printer == null) return;
         var res = MessageBox.Show(
             $"Deseja realmente excluir a impressora '{printer.Name}'?",

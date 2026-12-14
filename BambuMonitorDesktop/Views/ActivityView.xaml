@@ -1,0 +1,63 @@
+<UserControl x:Class="BambuMonitor.Views.ActivityView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="0,0,10,12">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" Content="Atualizar" Click="Refresh_Click"/>
+            <TextBlock Text="Registro de atividades" FontSize="27" FontWeight="SemiBold"/>
+        </DockPanel>
+        <DockPanel Grid.Row="1" Margin="0,0,0,12">
+            <TextBlock DockPanel.Dock="Right" x:Name="Feedback" Margin="12,0,0,0" VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" MaxWidth="450"/>
+            <TextBox x:Name="Search" TextChanged="Search_Changed" AutomationProperties.Name="Buscar por usuário, ação ou mensagem"
+                     ToolTip="Buscar por usuário, ação ou mensagem"/>
+        </DockPanel>
+        <TabControl x:Name="ActivityTabs" Grid.Row="2" Style="{StaticResource ThemedTabs}">
+            <TabItem Header="Alterações de usuários">
+                <DataGrid ItemsSource="{Binding Changes}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Data e hora" Binding="{Binding At, StringFormat={}{0:dd/MM/yyyy HH:mm:ss}}" Width="155"/>
+                        <DataGridTextColumn Header="Usuário" Binding="{Binding Actor}" Width="130"/>
+                        <DataGridTextColumn Header="Alteração" Binding="{Binding Action}" Width="*"/>
+                        <DataGridTemplateColumn Header="Reversão" Width="135">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Button Content="Desfazer" Tag="{Binding}" Click="Undo_Click">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Reversed}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                        <TextBlock Text="Desfeita" VerticalAlignment="Center"
+                                            Visibility="{Binding Reversed, Converter={StaticResource BoolToVis}}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+            <TabItem Header="Eventos e diagnóstico">
+                <DataGrid ItemsSource="{Binding Events}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Data e hora" Binding="{Binding Timestamp}" Width="185"/>
+                        <DataGridTextColumn Header="Nível" Binding="{Binding Level}" Width="85"/>
+                        <DataGridTextColumn Header="Origem" Binding="{Binding Category}" Width="115"/>
+                        <DataGridTemplateColumn Header="Mensagem" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate><TextBlock Text="{Binding Message}" TextWrapping="Wrap" Padding="6,4"/></DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

@@ -1,34 +1,25 @@
-# EXPOMIX BAMBU — Auto Update (v2.6.1)
+# EXPOMIX BAMBU
 
-Projeto WPF/.NET 10 com verificação de atualizações pelo GitHub Releases.
+Aplicativo Windows para acompanhar impressoras Bambu Lab na rede local, organizar a produção e relacionar cada impressão ao consumo de filamento, ao custo e à manutenção.
 
-## Repositório configurado
+## Instalação
 
-`https://github.com/pedropagode/expomix-monitor`
+Baixe o executável Windows x64 na [release mais recente](https://github.com/pedropagode/expomix-monitor/releases/latest) e abra o arquivo. Cadastre sua impressora em **Configurações → Conexões LAN** e teste a conexão. O banco, os backups e os registros ficam em `%LOCALAPPDATA%\BambuMonitor`.
 
-O arquivo `BambuMonitorDesktop/Update/UpdateConfig.json` já aponta para `pedropagode/expomix-monitor`.
+## Recursos
 
-## Publicar no GitHub pela primeira vez
+- Monitoramento LAN, modo parede, alertas e histórico de impressões.
+- Leitura de G-code e 3MF para acompanhar o percurso dos eixos e o consumo por filamento.
+- Custo baseado no preço cadastrado no estoque. A baixa automática ocorre quando o rolo é identificado com segurança.
+- Catálogo Voolt3D para PLA e PETG e identificação local do filamento por slot.
+- Projetos e lotes, contas locais e registro de alterações reversíveis.
 
-1. Extraia este pacote.
-2. Envie **todo o conteúdo desta pasta** para a raiz do repositório `expomix-monitor` (a pasta `.github` precisa ficar na raiz, ao lado de `BambuMonitorDesktop`).
-3. No GitHub, abra **Actions** e habilite workflows, se solicitado.
-4. Crie e envie uma tag `v2.6.1` para disparar a compilação e publicação automática.
-5. Aguarde o workflow `Build and publish EXPOMIX BAMBU` concluir e confirme que a Release contém `EXPOMIX-BAMBU-win-x64.exe`.
+O aplicativo consulta o GitHub Releases ao iniciar para verificar atualizações.
 
-Depois disso, o aplicativo consulta `/releases/latest` ao iniciar. Para lançar uma nova versão, altere `<Version>` em `BambuMonitorDesktop/BambuMonitor.csproj`, atualize a versão do User-Agent se desejar, envie as alterações e crie uma tag `vX.Y.Z` correspondente. O controle local compila em Windows e publica somente `EXPOMIX-BAMBU-win-x64.exe` na Release; configuração e instalador auxiliar do atualizador ficam incorporados ao executável.
+## Compilar
 
-## Dados e segurança
+Em um Windows x64 com o SDK .NET 10, execute na raiz:
 
-O banco e os dados de usuário ficam em `%LOCALAPPDATA%\BambuMonitor`, fora da pasta do executável. O atualizador baixa por HTTPS, exige o digest SHA-256 do EXE, valida o arquivo, prepara a troca em staging, cria backup da pasta do aplicativo e tenta rollback se a instalação falhar. Não publique dados pessoais, banco de dados, tokens ou segredos no repositório.
+    dotnet publish .\BambuMonitorDesktop\BambuMonitor.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o .\publish
 
-## Requisitos de publicação
-
-- Repositório público ou releases acessíveis sem autenticação para os clientes.
-- GitHub Actions habilitado com permissão de escrita em Contents (o workflow declara `contents: write`).
-- Releases devem usar tags semânticas no formato `vMAJOR.MINOR.PATCH`.
-
-
-## Build e publicação de versões
-
-Execute `EXPOMIX-CONTROLE.bat` na raiz. Consulte `README-CONTROLE-RELEASES.md` para requisitos, publicação e reupload.
+O código fica em `BambuMonitorDesktop`. Os executáveis de distribuição ficam nas releases.

@@ -68,12 +68,31 @@
                                             <TextBlock Grid.Row="2" Text="Filamento" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
                                             <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding FilamentText}" Margin="0,0,0,8"/>
                                             <TextBlock Grid.Row="3" Text="Custos" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
-                                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding CostText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                            <StackPanel Grid.Row="3" Grid.Column="1" Margin="0,0,0,8">
+                                                <TextBlock Text="{Binding CostText}" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding ConsumptionDetails}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            </StackPanel>
                                             <TextBlock Grid.Row="4" Text="Arquivo / cortes" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
                                             <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding AnalysisText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                                            <Button Grid.Row="5" Grid.Column="1" Content="Abrir arquivo no Bambu Studio"
-                                                    Command="{Binding OpenInBambuStudioCommand}" HorizontalAlignment="Left"
-                                                    Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,4,0,8"/>
+                                            <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal">
+                                                <Button Content="Buscar G-code novamente"
+                                                        Command="{Binding RetryGcodeSearchCommand}" HorizontalAlignment="Left"
+                                                        Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,4,8,8"
+                                                        Visibility="{Binding IsAnalysisMissing, Converter={StaticResource BoolToVis}}"/>
+                                                <Button Content="Confirmar conclusão"
+                                                        Command="{Binding ConfirmCompletedCommand}"
+                                                        Visibility="{Binding CanConfirmCompleted, Converter={StaticResource BoolToVis}}"
+                                                        Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,4,8,8"/>
+                                                <Button Content="Vincular G-code"
+                                                        Command="{Binding LinkGcodeCommand}" HorizontalAlignment="Left"
+                                                        Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,4,8,8"/>
+                                                <Button Content="Abrir arquivo no Bambu Studio"
+                                                        Command="{Binding OpenInBambuStudioCommand}" HorizontalAlignment="Left"
+                                                        Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,4,8,8"/>
+                                                <Button Content="Remover impressão" Padding="10,5" Margin="0,4,0,8"
+                                                        Command="{Binding DataContext.DeleteJobCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding Job}"/>
+                                            </StackPanel>
                                             <TextBlock Grid.Row="6" Text="Observações" Foreground="{DynamicResource TextMutedBrush}"/>
                                             <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding NotesText}" TextWrapping="Wrap"/>
                                         </Grid>
@@ -220,15 +239,25 @@
                         <DataGridTextColumn Header="Arquivo" Binding="{Binding JobName}" Width="1.5*"/>
                         <DataGridTextColumn Header="Material" Binding="{Binding Material}" Width="75"/>
                         <DataGridTextColumn Header="Duração" Binding="{Binding DurationDisplay}" Width="80"/>
-                        <DataGridTextColumn Header="Filamento" Binding="{Binding FilamentGrams, StringFormat={}{0:0.0}g}" Width="85"/>
-                        <DataGridTextColumn Header="Origem" Binding="{Binding MeasurementSourceLabel}" Width="80"/>
-                        <DataGridTextColumn Header="Custo Total" Binding="{Binding TotalCostBrl, StringFormat=R$ {0:0.00}}" Width="95"/>
+                        <DataGridTextColumn Header="Filamento" Binding="{Binding FilamentDisplay}" Width="110"/>
+                        <DataGridTextColumn Header="Origem" Binding="{Binding MeasurementSourceLabel}" Width="110"/>
+                        <DataGridTextColumn Header="Percurso X / Y / Z" Binding="{Binding TravelDisplay}" Width="160"/>
+                        <DataGridTextColumn Header="Custo Total" Binding="{Binding CostDisplay}" Width="125"/>
                         <DataGridTextColumn Header="Estado" Binding="{Binding OutcomeLabel}" Width="95"/>
                         <DataGridTemplateColumn Header="" Width="100">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <Button Content="Abrir dia" Padding="10,0" MinHeight="26" Height="26" ToolTip="Ver todas as impressões deste dia, com detalhes"
                                             Command="{Binding DataContext.OpenJobDayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="" Width="86">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="Remover" Padding="8,0" MinHeight="26" Height="26" ToolTip="Remover esta impressão do histórico"
+                                            Command="{Binding DataContext.DeleteJobCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>

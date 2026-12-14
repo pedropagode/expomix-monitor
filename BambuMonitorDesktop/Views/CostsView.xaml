@@ -8,7 +8,7 @@
             <DockPanel Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="Custos e Produção" FontSize="22" FontWeight="Bold"/>
-                    <TextBlock Text="Cálculo automático de filamento, energia elétrica e custo operacional por impressão e máquina" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                    <TextBlock Text="Cálculo automático de filamento e energia elétrica por impressão e máquina" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
                 </StackPanel>
                 <Border DockPanel.Dock="Right" Background="{DynamicResource StatusPausedSoftBrush}" CornerRadius="8" Padding="10,6" VerticalAlignment="Center"
                         Visibility="{Binding HasEstimatedData, Converter={StaticResource BoolToVis}}">
@@ -44,7 +44,7 @@
                 </Border>
                 <Border Style="{StaticResource CardBorder}">
                     <StackPanel>
-                        <TextBlock Text="ENERGIA + OPER." FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="CUSTO DE ENERGIA" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
                         <TextBlock Text="{Binding TotalEnergyCostBrl, StringFormat=R$ {0:0.00}}" FontSize="22" FontWeight="Bold" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>
@@ -92,6 +92,9 @@
                 </StackPanel>
             </Border>
 
+            <TextBlock Text="{Binding PendingCostCount, StringFormat={}{0} impressões com preço de filamento pendente. Os totais incluem os valores já identificados.}"
+                       Margin="0,0,0,12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+
             <!-- Charts Row -->
             <Grid Margin="0,0,0,14">
                 <Grid.ColumnDefinitions>
@@ -130,13 +133,11 @@
                 <Border Grid.Column="0" Style="{StaticResource CardBorder}">
                     <StackPanel>
                         <TextBlock Text="Parâmetros de Cálculo" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
-                        <TextBlock Text="Tarifa de Energia (R$/kWh)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                        <TextBlock Text="Tarifa de energia — SBC / Enel SP (R$/kWh)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
                         <TextBox Text="{Binding EnergyPricePerKwh}" Margin="0,0,0,3"/>
-                        <TextBlock Text="Informe a tarifa da sua conta de energia. O consumo em kWh é estimado automaticamente pelo tempo, velocidade e ventiladores; a tarifa não pode ser deduzida da impressora."
+                        <TextBlock Text="Informe o valor efetivo em R$/kWh da sua fatura da distribuidora que atende São Bernardo do Campo (Enel Distribuição São Paulo, quando aplicável). O consumo é estimado automaticamente; confira a classe tarifária e impostos na fatura."
                                    FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
 
-                        <TextBlock Text="Custo Operacional (R$/hora)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
-                        <TextBox Text="{Binding OperationalCostPerHour}" Margin="0,0,0,8"/>
 
                         <TextBlock Text="Potência Média Padrão (Watts)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
                         <TextBox Text="{Binding DefaultPrinterWatts}" Margin="0,0,0,8"/>
@@ -145,17 +146,6 @@
                         <TextBox Text="{Binding DefaultIdleWatts}" Margin="0,0,0,8"/>
                         <CheckBox Style="{StaticResource SwitchStyle}" Content="Contar energia do tempo ligado sem imprimir" IsChecked="{Binding CountIdleEnergy}" Margin="0,0,0,10"/>
 
-                        <TextBlock Text="Preço Padrão por Material (R$/kg)" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,6"/>
-                        <ItemsControl ItemsSource="{Binding MaterialPrices}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <DockPanel Margin="0,0,0,6">
-                                        <TextBlock Text="{Binding Material}" Width="75" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                                        <TextBox Text="{Binding PricePerKg}"/>
-                                    </DockPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
 
                         <Button Content="Salvar Parâmetros de Custo" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCostSettingsCommand}" Margin="0,8,0,0"/>
                     </StackPanel>
@@ -164,20 +154,72 @@
                 <Border Grid.Column="2" Style="{StaticResource CardBorder}" Padding="0">
                     <StackPanel>
                         <TextBlock Text="Detalhamento por Impressora" FontSize="15" FontWeight="SemiBold" Margin="16,14,16,10"/>
-                        <DataGrid ItemsSource="{Binding PrinterBreakdowns}" IsReadOnly="True">
+                        <DataGrid ItemsSource="{Binding PrinterBreakdowns}" IsReadOnly="True"
+                                  MaxHeight="{Binding PrinterBreakdownMaxHeight}" MinHeight="72" HeadersVisibility="Column"
+                                  CanUserResizeRows="False" CanUserAddRows="False">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Impressora" Binding="{Binding PrinterName}" Width="1.4*"/>
-                                <DataGridTextColumn Header="Trabalhos" Binding="{Binding JobsCount}" Width="80"/>
-                                <DataGridTextColumn Header="Horas" Binding="{Binding TotalHours, StringFormat={}{0:0.0}h}" Width="75"/>
-                                <DataGridTextColumn Header="Filamento" Binding="{Binding FilamentGrams, StringFormat={}{0:0}g}" Width="90"/>
-                                <DataGridTextColumn Header="Fil. (R$)" Binding="{Binding FilamentCostBrl, StringFormat=R$ {0:0.00}}" Width="95"/>
-                                <DataGridTextColumn Header="Energia" Binding="{Binding EnergyCostBrl, StringFormat=R$ {0:0.00}}" Width="85"/>
-                                <DataGridTextColumn Header="Total (R$)" Binding="{Binding TotalCostBrl, StringFormat=R$ {0:0.00}}" Width="105"/>
+                                <DataGridTextColumn Header="Impressora" Binding="{Binding PrinterName}" Width="2*"/>
+                                <DataGridTextColumn Header="Jobs" Binding="{Binding JobsCount}" Width="0.7*"/>
+                                <DataGridTextColumn Header="Horas" Binding="{Binding TotalHours, StringFormat={}{0:0.0}h}" Width="0.8*"/>
+                                <DataGridTextColumn Header="Filamento" Binding="{Binding FilamentGrams, StringFormat={}{0:0}g}" Width="1*"/>
+                                <DataGridTextColumn Header="Fil. (R$)" Binding="{Binding FilamentCostBrl, StringFormat=R$ {0:0.00}}" Width="1*"/>
+                                <DataGridTextColumn Header="Energia" Binding="{Binding EnergyCostBrl, StringFormat=R$ {0:0.00}}" Width="1*"/>
+                                <DataGridTextColumn Header="Total (R$)" Binding="{Binding TotalCostBrl, StringFormat=R$ {0:0.00}}" Width="1.1*"/>
                             </DataGrid.Columns>
                         </DataGrid>
                     </StackPanel>
                 </Border>
             </Grid>
+
+            <!-- Simulador de custo por impressão individual -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,14,0,0">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Content="Importar G-code" Style="{StaticResource PrimaryButton}"
+                                Command="{Binding ImportSimulationGcodeCommand}"/>
+                        <StackPanel>
+                            <TextBlock Text="Simular custo de uma impressão" FontSize="15" FontWeight="SemiBold"/>
+                            <TextBlock Text="Importe o arquivo fatiado para obter o consumo de filamento e calcular o custo individual."
+                                       FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock Text="{Binding SimulationFileName}" FontSize="12" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
+                    <WrapPanel>
+                        <StackPanel Width="125" Margin="0,0,12,8">
+                            <TextBlock Text="Rolo para cálculo manual" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                            <ComboBox ItemsSource="{Binding SimulationRolls}" DisplayMemberPath="SummaryLine" SelectedItem="{Binding SimulationRoll}"/>
+                        </StackPanel>
+                        <StackPanel Width="125" Margin="0,0,12,8">
+                            <TextBlock Text="Filamento (g)" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                            <TextBox Text="{Binding SimulationFilamentGrams, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Width="125" Margin="0,0,12,8">
+                            <TextBlock Text="Duração (min)" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                            <TextBox Text="{Binding SimulationDurationMinutes, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
+                            <Button Content="Calcular custo" Command="{Binding RecalculateSimulationCommand}"/>
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding SimulationStatus}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"
+                               TextWrapping="Wrap" Margin="0,0,0,10"/>
+                    <UniformGrid Columns="3">
+                        <StackPanel>
+                            <TextBlock Text="FILAMENTO" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+                            <TextBlock Text="{Binding SimulationFilamentCostBrl, StringFormat=R$ {0:0.00}}" FontSize="18" FontWeight="Bold"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="ENERGIA" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+                            <TextBlock Text="{Binding SimulationEnergyCostBrl, StringFormat=R$ {0:0.00}}" FontSize="18" FontWeight="Bold"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="TOTAL ESTIMADO" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+                            <TextBlock Text="{Binding SimulationTotalCostBrl, StringFormat=R$ {0:0.00}}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}"/>
+                        </StackPanel>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

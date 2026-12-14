@@ -37,6 +37,35 @@
                 </Border>
             </UniformGrid>
 
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,9">
+                        <Button DockPanel.Dock="Right" Content="Sincronizar Voolt3D" Command="{Binding SyncCatalogCommand}"/>
+                        <TextBlock Text="Catálogo Voolt3D" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <WrapPanel Margin="0,0,0,8">
+                        <ComboBox ItemsSource="{Binding CatalogMaterials}" SelectedItem="{Binding CatalogMaterial}" Width="92" Margin="0,0,8,0"/>
+                        <TextBox Text="{Binding CatalogQuery, UpdateSourceTrigger=PropertyChanged}" Width="205" Margin="0,0,8,0"
+                                 ToolTip="Buscar cor, linha ou SKU" AutomationProperties.Name="Buscar no catálogo"/>
+                        <ComboBox ItemsSource="{Binding CatalogProducts}" SelectedItem="{Binding SelectedCatalogProduct}"
+                                  Width="360" MaxDropDownHeight="320" Margin="0,0,8,0" AutomationProperties.Name="Produto do catálogo">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="18" Height="18" Margin="0,0,8,0" CornerRadius="4"
+                                                BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+                                                Background="{Binding Hex, Converter={StaticResource HexToBrush}}"/>
+                                        <TextBlock Text="{Binding Label}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Content="Usar no estoque" Style="{StaticResource PrimaryButton}" Command="{Binding UseCatalogProductCommand}"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding CatalogStatus}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}"/>
+                </StackPanel>
+            </Border>
+
             <!-- Add/Edit Form + Color Swap Assistant -->
             <Grid Margin="0,0,0,14">
                 <Grid.ColumnDefinitions>
@@ -66,11 +95,11 @@
                                 <TextBox Text="{Binding FormBrand, UpdateSourceTrigger=PropertyChanged}"/>
                             </StackPanel>
                             <StackPanel Width="105" Margin="0,0,8,8">
-                                <TextBlock Text="Peso Inicial (g)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <TextBlock Text="Peso por rolo (g)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
                                 <TextBox Text="{Binding FormInitialGrams}"/>
                             </StackPanel>
                             <StackPanel Width="110" Margin="0,0,8,8">
-                                <TextBlock Text="Restante (g)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <TextBlock Text="Saldo total (g)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
                                 <TextBox Text="{Binding FormRemainingGrams}"/>
                             </StackPanel>
                             <StackPanel Width="75" Margin="0,0,8,8">
@@ -89,6 +118,10 @@
                                 <TextBlock Text="Observações" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,3"/>
                                 <TextBox Text="{Binding FormNotes}"/>
                             </StackPanel>
+                        </WrapPanel>
+                        <WrapPanel Margin="0,3,0,5">
+                            <TextBlock Text="{Binding FormSku, StringFormat=SKU {0}}" Margin="0,0,10,0"/>
+                            <TextBlock Text="{Binding FormLine}" Foreground="{DynamicResource TextMutedBrush}"/>
                         </WrapPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                             <Button Content="Salvar Filamento" Style="{StaticResource PrimaryButton}" Command="{Binding SaveFilamentCommand}" Margin="0,0,8,0"/>
@@ -150,12 +183,15 @@
             <!-- Search & Filters + Deduct amount -->
             <DockPanel Margin="0,0,0,12">
                 <StackPanel Orientation="Horizontal">
-                    <TextBox Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" Width="210" Margin="0,0,8,0" ToolTip="Pesquisar por cor, HEX, marca ou material"/>
+                    <TextBox Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" Width="210" Margin="0,0,8,0" ToolTip="Pesquisar por cor, SKU, linha, marca ou material"/>
                     <ComboBox ItemsSource="{Binding MaterialFilterOptions}" SelectedItem="{Binding FilterMaterial}" Width="110" Margin="0,0,8,0"/>
                     <ComboBox ItemsSource="{Binding BrandOptions}" SelectedItem="{Binding FilterBrand}" Width="140" Margin="0,0,10,0"/>
                     <CheckBox Content="Somente estoque baixo" IsChecked="{Binding OnlyLowStock}" VerticalAlignment="Center"/>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Reposição (rolos)" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox Text="{Binding ReplenishRolls}" Width="48" Margin="0,0,12,0"
+                             AutomationProperties.Name="Quantidade de rolos para repor"/>
                     <TextBlock Text="Baixa rápida (g):" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <TextBox Text="{Binding DeductGramsInput}" Width="65" ToolTip="Quantidade em gramas para dar baixa no clique"/>
                 </StackPanel>
@@ -197,7 +233,7 @@
                                     </StackPanel>
                                 </DockPanel>
 
-                                <TextBlock Text="{Binding SummaryLine, Mode=OneWay}" FontSize="12" FontWeight="Medium"
+                                <TextBlock Text="{Binding CatalogLine}" FontSize="12" FontWeight="Medium"
                                            Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
 
                                 <UniformGrid Columns="3" Margin="0,0,0,10">
@@ -216,7 +252,10 @@
                                 </UniformGrid>
 
                                 <StackPanel Orientation="Horizontal">
-                                    <Button Content="Dar Baixa" Padding="10,5" Margin="0,0,6,0"
+                                    <Button Content="Repor" Padding="9,5" Margin="0,0,6,0"
+                                            Command="{Binding DataContext.ReplenishCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"/>
+                                    <Button Content="Dar baixa" Padding="10,5" Margin="0,0,6,0"
                                             Command="{Binding DataContext.DeductConsumptionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"/>
                                     <Button Content="Editar" Padding="10,5" Margin="0,0,6,0"

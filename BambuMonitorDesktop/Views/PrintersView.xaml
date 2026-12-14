@@ -6,7 +6,7 @@
             <DockPanel Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="Impressoras Cadastradas" FontSize="22" FontWeight="Bold"/>
-                    <TextBlock Text="Gerencie unidades reais e demonstrativas. Clique em uma impressora para abrir seu painel individual." FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                    <TextBlock Text="Cadastre uma impressora pela rede local com o IP, o número de série e o código de acesso LAN." FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
                 </StackPanel>
                 <Button DockPanel.Dock="Right" Content="Gerenciar Conexões LAN" Command="{Binding OpenConnectionsSettingsCommand}" VerticalAlignment="Center"/>
             </DockPanel>
@@ -36,7 +36,6 @@
                             <TextBlock Text="Código de Acesso LAN" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
                             <PasswordBox x:Name="AccessCodeBox" PasswordChanged="AccessCodeBox_PasswordChanged"/>
                         </StackPanel>
-                        <CheckBox Content="Criar como DEMO" IsChecked="{Binding NewAsDemo}" VerticalAlignment="Bottom" Margin="4,0,14,14"/>
                         <Button Content="Adicionar Impressora" Style="{StaticResource PrimaryButton}" Command="{Binding AddPrinterCommand}" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
                     </WrapPanel>
                 </StackPanel>
@@ -46,11 +45,22 @@
             <DockPanel Margin="0,0,0,10">
                 <StackPanel Orientation="Horizontal">
                     <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Width="240" Margin="0,0,10,0" ToolTip="Pesquisar por nome, IP ou serial"/>
-                    <ComboBox ItemsSource="{Binding ScopeOptions}" SelectedItem="{Binding FilterScope}" Width="165"/>
                 </StackPanel>
             </DockPanel>
 
-            <!-- Fleet Table -->
+            <TextBlock Text="Nenhuma impressora cadastrada. Use o formulário acima para conectar uma impressora."
+                       Margin="0,0,0,12" TextWrapping="Wrap">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Printers.Count}" Value="0">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
             <Border Style="{StaticResource CardBorder}" Padding="0">
                 <DataGrid ItemsSource="{Binding FilteredPrinters}" IsReadOnly="True">
                     <DataGrid.Columns>

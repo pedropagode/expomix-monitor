@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param([ValidateSet('Build','Publish','Reupload')][string]$Mode = 'Build')
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -6,8 +6,6 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $ProjectDir = Join-Path $RepoRoot 'BambuMonitorDesktop'
 $Project = Join-Path $ProjectDir 'BambuMonitor.csproj'
 $PublishDir = Join-Path $ProjectDir 'publish'
-$AssetName = 'EXPOMIX-BAMBU-win-x64.exe'
-$AssetPath = Join-Path $RepoRoot $AssetName
 $Owner = 'pedropagode'
 $Repository = 'expomix-monitor'
 $FullRepo = "$Owner/$Repository"
@@ -27,6 +25,8 @@ function Invoke-Native {
 }
 function Build-Package([string]$Version) {
     Assert-Version $Version
+    $script:AssetName = "EXPOMIX_BAMBUv$Version.exe"
+    $script:AssetPath = Join-Path $RepoRoot $script:AssetName
     $dotnetCommand = Get-Command dotnet.exe -ErrorAction SilentlyContinue
     if (-not $dotnetCommand) { throw '.NET SDK nao encontrado no PATH. Instale o SDK .NET 10.' }
     $dotnetExe = $dotnetCommand.Source
@@ -35,7 +35,7 @@ function Build-Package([string]$Version) {
     $sdkList = & $dotnetExe --list-sdks 2>&1
     if ($LASTEXITCODE -ne 0 -or -not ($sdkList -match '^10\.')) { throw 'SDK .NET 10 nao encontrado. Verifique com: dotnet --list-sdks' }
     if (Test-Path $PublishDir) { Remove-Item $PublishDir -Recurse -Force }
-    if (Test-Path $AssetPath) { Remove-Item $AssetPath -Force }
+    if (Test-Path $script:AssetPath) { Remove-Item $script:AssetPath -Force }
     Push-Location $ProjectDir
     try {
         Invoke-Native $dotnetExe @('restore','BambuMonitor.csproj','--runtime','win-x64','--configfile','NuGet.Config') 'Restore'
@@ -49,10 +49,10 @@ function Build-Package([string]$Version) {
         $names = ($exeFiles | Select-Object -First 8 -ExpandProperty FullName) -join "`n - "
         throw "O publish nao ficou autocontido em um unico EXE. Arquivos externos encontrados:`n - $names`nVerifique os recursos e dependencias do projeto."
     }
-    Copy-Item $exe $AssetPath -Force
-    $hash = (Get-FileHash -LiteralPath $AssetPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    Write-Host "`nExecutavel unico criado: $AssetPath" -ForegroundColor Green
-    Write-Host "Tamanho: $([math]::Round((Get-Item $AssetPath).Length / 1MB, 2)) MB"
+    Copy-Item $exe $script:AssetPath -Force
+    $hash = (Get-FileHash -LiteralPath $script:AssetPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    Write-Host "`nExecutavel unico criado: $script:AssetPath" -ForegroundColor Green
+    Write-Host "Tamanho: $([math]::Round((Get-Item $script:AssetPath).Length / 1MB, 2)) MB"
     Write-Host "SHA-256 local: $hash"
 }
 function Ensure-Gh {
@@ -76,7 +76,9 @@ function Publish-Release([string]$Version,[string]$Tag,[string]$Title,[string]$N
     Assert-Version $Version
     if ($Tag -notmatch '^v\d+\.\d+\.\d+$') { throw 'Tag deve seguir vMAJOR.MINOR.PATCH, por exemplo v2.6.2.' }
     if ($Tag.TrimStart('v') -ne $Version) { throw "A tag $Tag nao corresponde a versao $Version." }
-    if (-not (Test-Path $AssetPath)) { throw "Executavel nao encontrado. Execute um build antes: $AssetPath" }
+    $script:AssetName = "EXPOMIX_BAMBUv$Version.exe"
+    $script:AssetPath = Join-Path $RepoRoot $script:AssetName
+    if (-not (Test-Path $script:AssetPath)) { throw "Executavel nao encontrado. Execute um build antes: $script:AssetPath" }
     Ensure-Gh
     $exists = Test-ReleaseExists $Tag
     if ($exists -and -not $Replace) { throw "A release $Tag ja existe. Use a opcao de reupload para substitui-la conscientemente." }
@@ -89,7 +91,7 @@ function Publish-Release([string]$Version,[string]$Tag,[string]$Title,[string]$N
     $notesFile = Join-Path $env:TEMP ("expomix-release-notes-" + [guid]::NewGuid().ToString('N') + '.md')
     try {
         Set-Content -LiteralPath $notesFile -Value $Notes -Encoding UTF8
-        $ghArgs = @('release','create',$Tag,$AssetPath,'--repo',$FullRepo,'--title',$Title,'--notes-file',$notesFile,'--latest')
+        $ghArgs = @('release','create',$Tag,$script:AssetPath,'--repo',$FullRepo,'--title',$Title,'--notes-file',$notesFile,'--latest')
         Invoke-Native 'gh.exe' $ghArgs "Publicar $Tag no GitHub (EXE unico)"
     } finally { Remove-Item $notesFile -Force -ErrorAction SilentlyContinue }
     Write-Host "`nRelease publicada: https://github.com/$FullRepo/releases/tag/$Tag" -ForegroundColor Green

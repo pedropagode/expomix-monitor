@@ -12,11 +12,14 @@ public sealed class AppDbContext
     public string BackupDirectory { get; }
 
     public AppDbContext(LoggingService logger)
+        : this(logger, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BambuMonitor"))
+    {
+    }
+
+    internal AppDbContext(LoggingService logger, string dataDirectory)
     {
         _logger = logger;
-        DataDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "BambuMonitor");
+        DataDirectory = dataDirectory;
         DatabasePath = Path.Combine(DataDirectory, "bambumonitor.db");
         BackupDirectory = Path.Combine(DataDirectory, "backups");
         Directory.CreateDirectory(DataDirectory);
@@ -25,11 +28,12 @@ public sealed class AppDbContext
 
     public SqliteConnection CreateConnection()
     {
-        var conn = new SqliteConnection($"Data Source={DatabasePath};Mode=ReadWriteCreate;Cache=Shared");
+        var conn = new SqliteConnection($"Data Source={DatabasePath};Mode=ReadWriteCreate;Cache=Shared;Pooling={!ChangeJournal.IsRecording}");
         conn.Open();
         using var pragma = conn.CreateCommand();
         pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=4000;";
         pragma.ExecuteNonQuery();
+        ChangeJournal.Attach(conn);
         return conn;
     }
 
@@ -52,6 +56,56 @@ public sealed class AppDbContext
             SetVersion(conn, 1);
             _logger.Info("Database", "Migração v1 aplicada com sucesso.");
         }
+        if (currentVersion < 2)
+        {
+            if (currentVersion > 0)
+                CreateBackup(Path.Combine(BackupDirectory, $"pre-schema-v2-{Guid.NewGuid():N}.db"));
+
+            using var transaction = conn.BeginTransaction();
+            using var migration = conn.CreateCommand();
+            migration.Transaction = transaction;
+            migration.CommandText = """
+                ALTER TABLE PrintJobs ADD COLUMN FilamentSource TEXT NOT NULL DEFAULT '';
+                ALTER TABLE PrintJobs ADD COLUMN AxisXMillimeters REAL;
+                ALTER TABLE PrintJobs ADD COLUMN AxisYMillimeters REAL;
+                ALTER TABLE PrintJobs ADD COLUMN AxisZMillimeters REAL;
+                INSERT INTO SchemaVersion (Version, AppliedAt) VALUES (2, CURRENT_TIMESTAMP);
+                """;
+            migration.ExecuteNonQuery();
+            transaction.Commit();
+            _logger.Info("Database", "Migração v2 aplicada.");
+        }
+        if (currentVersion < 3)
+        {
+            if (currentVersion == 2)
+                CreateBackup(Path.Combine(BackupDirectory, $"pre-schema-v3-{Guid.NewGuid():N}.db"));
+            using var transaction = conn.BeginTransaction();
+            using var migration = conn.CreateCommand();
+            migration.Transaction = transaction;
+            migration.CommandText = """
+                ALTER TABLE Filaments ADD COLUMN CatalogSku TEXT NOT NULL DEFAULT '';
+                ALTER TABLE Filaments ADD COLUMN CatalogLine TEXT NOT NULL DEFAULT '';
+                INSERT INTO SchemaVersion (Version, AppliedAt) VALUES (3, CURRENT_TIMESTAMP);
+                """;
+            migration.ExecuteNonQuery();
+            transaction.Commit();
+        }
+        if (currentVersion < 4)
+        {
+            if (currentVersion == 3)
+                CreateBackup(Path.Combine(BackupDirectory, $"pre-schema-v4-{Guid.NewGuid():N}.db"));
+            using var transaction = conn.BeginTransaction();
+            using var migration = conn.CreateCommand();
+            migration.Transaction = transaction;
+            migration.CommandText = """
+                ALTER TABLE PrintJobs ADD COLUMN FilamentSlotSnapshotJson TEXT;
+                ALTER TABLE PrintJobs ADD COLUMN FilamentBreakdownJson TEXT;
+                INSERT INTO SchemaVersion (Version, AppliedAt) VALUES (4, CURRENT_TIMESTAMP);
+                """;
+            migration.ExecuteNonQuery();
+            transaction.Commit();
+        }
+        ChangeJournal.Initialize(conn);
     }
 
     private static int GetCurrentVersion(SqliteConnection conn)

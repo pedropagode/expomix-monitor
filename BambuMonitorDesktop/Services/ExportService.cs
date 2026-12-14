@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Security;
@@ -12,7 +12,7 @@ public sealed class ExportService
     public void ExportJobsCsv(string filePath, IEnumerable<PrintJobRecord> jobs)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("DataInicio;DataFim;Impressora;Trabalho;Material;DuracaoMin;FilamentoG;OrigemMedicao;CustoFilamentoBRL;CustoEnergiaBRL;CustoOperacionalBRL;CustoTotalBRL;Estado;Modo");
+        sb.AppendLine("DataInicio;DataFim;Impressora;Trabalho;Material;DuracaoMin;FilamentoG;OrigemMedicao;CustoFilamentoBRL;CustoEnergiaBRL;CustoTotalBRL;Estado;Modo");
         foreach (var j in jobs)
         {
             sb.AppendLine(string.Join(";",
@@ -26,7 +26,6 @@ public sealed class ExportService
                 Csv(j.MeasurementSourceLabel),
                 j.FilamentCostBrl.ToString("0.00", CultureInfo.InvariantCulture),
                 j.EnergyCostBrl.ToString("0.00", CultureInfo.InvariantCulture),
-                j.OperationalCostBrl.ToString("0.00", CultureInfo.InvariantCulture),
                 j.TotalCostBrl.ToString("0.00", CultureInfo.InvariantCulture),
                 Csv(j.OutcomeLabel),
                 j.IsDemo ? "DEMO" : "REAL"));
@@ -38,7 +37,7 @@ public sealed class ExportService
     {
         var rows = new List<string[]>
         {
-            new[] { "Data Início", "Impressora", "Trabalho", "Material", "Duração (min)", "Filamento (g)", "Origem", "Custo Filamento (R$)", "Custo Energia (R$)", "Custo Operacional (R$)", "Custo Total (R$)", "Estado", "Origem Dados" }
+            new[] { "Data Início", "Impressora", "Trabalho", "Material", "Duração (min)", "Filamento (g)", "Origem", "Custo Filamento (R$)", "Custo Energia (R$)", "Custo Total (R$)", "Estado", "Origem Dados" }
         };
 
         foreach (var j in jobs)
@@ -54,7 +53,6 @@ public sealed class ExportService
                 j.MeasurementSourceLabel,
                 j.FilamentCostBrl.ToString("0.00", CultureInfo.InvariantCulture),
                 j.EnergyCostBrl.ToString("0.00", CultureInfo.InvariantCulture),
-                j.OperationalCostBrl.ToString("0.00", CultureInfo.InvariantCulture),
                 j.TotalCostBrl.ToString("0.00", CultureInfo.InvariantCulture),
                 j.OutcomeLabel,
                 j.IsDemo ? "DEMO" : "REAL"
@@ -134,6 +132,8 @@ public sealed class ExportService
 
     private static void WritePdfDocument(string filePath, int width, int height, List<string> pageStreams)
     {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var enc = Encoding.GetEncoding(1252);
         var objects = new List<string>();
         int font1Obj = 3;
         int font2Obj = 4;
@@ -154,14 +154,11 @@ public sealed class ExportService
         {
             int contentObj = firstPageObj + i * 2 + 1;
             var stream = pageStreams[i];
-            var streamByteCount = Encoding.GetEncoding(1252).GetByteCount(stream);
+            var streamByteCount = enc.GetByteCount(stream);
 
             objects.Add($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Resources << /Font << /F1 {font1Obj} 0 R /F2 {font2Obj} 0 R >> >> /Contents {contentObj} 0 R >>");
             objects.Add($"<< /Length {streamByteCount} >>\nstream\n{stream}endstream");
         }
-
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        var enc = Encoding.GetEncoding(1252);
 
         using var ms = new MemoryStream();
         void WriteAscii(string s) => ms.Write(enc.GetBytes(s));

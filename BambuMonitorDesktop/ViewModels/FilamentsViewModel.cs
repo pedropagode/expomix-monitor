@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.Net.Http;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using BambuMonitor.Models;
+using BambuMonitor.Data.Repositories;
 using BambuMonitor.Services;
 using MessageBox = System.Windows.MessageBox;
 
@@ -11,6 +13,91 @@ namespace BambuMonitor.ViewModels;
 public partial class FilamentsViewModel : ObservableObject
 {
     private readonly AppWorkspaceStore _store;
+    private readonly JsonStoreRepository _json;
+    private readonly FilamentAccountingService _accounting;
+    private List<VooltProduct> _catalog;
+    [ObservableProperty] private string catalogQuery = "";
+    [ObservableProperty] private string catalogMaterial = "Todos";
+    [ObservableProperty] private string catalogStatus = "";
+    [ObservableProperty] private VooltProduct? selectedCatalogProduct;
+    [ObservableProperty] private string formSku = "";
+    [ObservableProperty] private string formLine = "";
+    [ObservableProperty] private int replenishRolls = 1;
+    public string[] CatalogMaterials { get; } = ["Todos", "PLA", "PETG"];
+    public ObservableCollection<VooltProduct> CatalogProducts { get; } = [];
+
+    partial void OnCatalogQueryChanged(string value) => FilterCatalog();
+    partial void OnCatalogMaterialChanged(string value) => FilterCatalog();
+
+    private void FilterCatalog()
+    {
+        var query = CatalogQuery.Trim();
+        CatalogProducts.Clear();
+        foreach (var product in _catalog.Where(p => (CatalogMaterial == "Todos" || p.Material == CatalogMaterial) &&
+            (p.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+             p.Sku.Contains(query, StringComparison.OrdinalIgnoreCase))))
+            CatalogProducts.Add(product);
+    }
+
+    [RelayCommand]
+    private async Task SyncCatalogAsync()
+    {
+        if (App.Accounts?.AllowAdmin("sincronizar catálogo da Voolt3D") != true) return;
+        CatalogStatus = "Consultando o catálogo da Voolt3D…";
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(4));
+            var (products, failed) = await VooltCatalog.FetchAsync(timeout.Token);
+            if (products.Count == 0) throw new InvalidOperationException("A loja não retornou fichas válidas.");
+            _catalog = failed == 0 ? products : products.Concat(_catalog).DistinctBy(p => p.Url)
+                .OrderBy(p => p.Material).ThenBy(p => p.Color).ToList();
+            _json.Save("voolt-catalog", _catalog);
+            _accounting.RefreshCatalog();
+            FilterCatalog();
+            CatalogStatus = failed == 0 ? $"{_catalog.Count} itens sincronizados." :
+                $"{products.Count} itens atualizados; {failed} fichas indisponíveis. O catálogo anterior foi preservado.";
+            App.Accounts.Audit($"Atualizou o catálogo Voolt3D ({products.Count} itens).");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.IO.IOException or InvalidOperationException or OperationCanceledException)
+        {
+            CatalogStatus = "Não foi possível sincronizar agora. O catálogo salvo continua disponível.";
+        }
+    }
+
+    [RelayCommand]
+    private void UseCatalogProduct()
+    {
+        if (SelectedCatalogProduct is not { } item || App.Accounts?.AllowAdmin("editar estoque") != true) return;
+        var existing = string.IsNullOrEmpty(item.Sku) ? null : _store.Filaments.FirstOrDefault(f => f.CatalogSku == item.Sku);
+        if (existing != null) { LoadForEdit(existing); return; }
+        var editing = EditingId != null;
+        FormSku = item.Sku;
+        FormLine = item.Line;
+        FormMaterial = item.Material;
+        FormColorName = item.Color;
+        FormBrand = "Voolt3D";
+        if (item.Hex != null) FormColorHex = item.Hex;
+        else if (!editing) FormColorHex = "";
+        FormInitialGrams = item.Grams;
+        if (!editing) FormRemainingGrams = item.Grams * FormRollsCount;
+        if (item.Hex == null) CatalogStatus = "Informe a cor visual deste produto. A loja não fornece um código HEX oficial.";
+    }
+
+    [RelayCommand]
+    private void Replenish(FilamentRollModel? roll)
+    {
+        if (roll == null || App.Accounts?.AllowAdmin("repor estoque") != true) return;
+        if (ReplenishRolls is < 1 or > 1000)
+        {
+            _store.NotifyToast("Informe de 1 a 1.000 rolos para repor.", isError: true);
+            return;
+        }
+        using var change = ChangeJournal.Begin($"Repor {ReplenishRolls} rolo(s) de {roll.ColorName}");
+        roll.RemainingGrams += roll.InitialGramsPerRoll * ReplenishRolls;
+        roll.RollsCount += ReplenishRolls;
+        _store.SaveFilament(roll);
+        Refresh();
+    }
 
     [ObservableProperty] private string searchQuery = string.Empty;
     [ObservableProperty] private string filterMaterial = "Todos";
@@ -26,7 +113,7 @@ public partial class FilamentsViewModel : ObservableObject
     [ObservableProperty] private double formInitialGrams = 1000;
     [ObservableProperty] private double formRemainingGrams = 1000;
     [ObservableProperty] private int formRollsCount = 1;
-    [ObservableProperty] private double formPricePerKg = 110;
+    [ObservableProperty] private double formPricePerKg;
     [ObservableProperty] private double formDiameterMm = 1.75;
     [ObservableProperty] private DateTime formAcquiredDate = DateTime.Today;
     [ObservableProperty] private string formNotes = string.Empty;
@@ -51,9 +138,15 @@ public partial class FilamentsViewModel : ObservableObject
     public string[] MaterialEditOptions { get; } = ["PLA", "PETG", "ABS", "TPU", "ASA", "PA", "Outro"];
     public string[] SwapMaterialOptions { get; } = ["Qualquer", "PLA", "PETG", "ABS", "TPU", "ASA", "PA"];
 
-    public FilamentsViewModel(AppWorkspaceStore store)
+    public FilamentsViewModel(AppWorkspaceStore store, JsonStoreRepository json, FilamentAccountingService accounting)
     {
         _store = store;
+        _json = json;
+        _accounting = accounting;
+        _store.FilamentStockChanged += Refresh;
+        _catalog = json.Load("voolt-catalog", VooltCatalog.Initial);
+        CatalogStatus = $"{_catalog.Count} itens · cores de referência";
+        FilterCatalog();
         _store.CollectionsReloaded += Refresh;
     }
 
@@ -104,7 +197,9 @@ public partial class FilamentsViewModel : ObservableObject
                 return f.ColorName.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase)
                     || f.Material.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase)
                     || f.Brand.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase)
-                    || f.ColorHex.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase);
+                    || f.ColorHex.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase)
+                    || f.CatalogSku.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase)
+                    || f.CatalogLine.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase);
             }
             return true;
         });
@@ -115,6 +210,14 @@ public partial class FilamentsViewModel : ObservableObject
     [RelayCommand]
     private void SaveFilament()
     {
+        if (App.Accounts?.AllowAdmin("salvar filamento") != true) return;
+        if (!double.IsFinite(FormInitialGrams) || !double.IsFinite(FormRemainingGrams) ||
+            !double.IsFinite(FormPricePerKg) || FormInitialGrams <= 0 || FormRemainingGrams < 0 || FormRollsCount < 0 ||
+            FormRemainingGrams > FormInitialGrams * FormRollsCount)
+        {
+            _store.NotifyToast("Confira o peso por rolo, a quantidade e o peso restante total.", isError: true);
+            return;
+        }
         if (string.IsNullOrWhiteSpace(FormColorName))
         {
             _store.NotifyToast("Informe o nome da cor do filamento.", isError: true);
@@ -130,6 +233,8 @@ public partial class FilamentsViewModel : ObservableObject
             ? _store.Filaments.FirstOrDefault(x => x.Id == EditingId) ?? new FilamentRollModel()
             : new FilamentRollModel();
 
+        roll.CatalogSku = FormSku;
+        roll.CatalogLine = FormLine;
         roll.Material = FormMaterial.Trim().ToUpperInvariant();
         roll.ColorName = FormColorName.Trim();
         roll.ColorHex = normHex;
@@ -138,7 +243,7 @@ public partial class FilamentsViewModel : ObservableObject
         roll.RemainingGrams = Math.Max(0, FormRemainingGrams);
         roll.RollsCount = Math.Max(0, FormRollsCount);
         roll.PricePerKg = Math.Max(0, FormPricePerKg);
-        roll.DiameterMm = FormDiameterMm > 0 ? FormDiameterMm : 1.75;
+        roll.DiameterMm = double.IsFinite(FormDiameterMm) && FormDiameterMm > 0 ? FormDiameterMm : 1.75;
         roll.AcquiredDate = FormAcquiredDate;
         roll.Notes = FormNotes.Trim();
 
@@ -152,6 +257,8 @@ public partial class FilamentsViewModel : ObservableObject
     {
         if (roll == null) return;
         EditingId = roll.Id;
+        FormSku = roll.CatalogSku;
+        FormLine = roll.CatalogLine;
         FormMaterial = roll.Material;
         FormColorName = roll.ColorName;
         FormColorHex = roll.ColorHex;
@@ -169,6 +276,8 @@ public partial class FilamentsViewModel : ObservableObject
     private void ClearForm()
     {
         EditingId = null;
+        FormSku = string.Empty;
+        FormLine = string.Empty;
         FormMaterial = "PLA";
         FormColorName = string.Empty;
         FormColorHex = "#22C55E";
@@ -176,7 +285,7 @@ public partial class FilamentsViewModel : ObservableObject
         FormInitialGrams = 1000;
         FormRemainingGrams = 1000;
         FormRollsCount = 1;
-        FormPricePerKg = 110;
+        FormPricePerKg = 0;
         FormDiameterMm = 1.75;
         FormAcquiredDate = DateTime.Today;
         FormNotes = string.Empty;
@@ -186,10 +295,17 @@ public partial class FilamentsViewModel : ObservableObject
     private void DeductConsumption(FilamentRollModel? roll)
     {
         if (roll == null) return;
-        var amount = Math.Max(1, DeductGramsInput);
+        if (App.Accounts?.AllowAdmin("dar baixa no estoque") != true) return;
+        if (!double.IsFinite(DeductGramsInput) || DeductGramsInput <= 0 || DeductGramsInput > roll.RemainingGrams)
+        {
+            _store.NotifyToast("Informe um peso positivo dentro do saldo disponível.", isError: true);
+            return;
+        }
+        using var change = ChangeJournal.Begin($"Dar baixa de {DeductGramsInput:0.##} g de {roll.ColorName}");
+        var amount = DeductGramsInput;
         roll.RemainingGrams = Math.Max(0, Math.Round(roll.RemainingGrams - amount, 1));
         if (roll.RemainingGrams == 0) roll.RollsCount = 0;
-        else roll.RollsCount = Math.Max(1, (int)Math.Ceiling(roll.RemainingGrams / Math.Max(100, roll.InitialGramsPerRoll)));
+
 
         _store.SaveFilament(roll);
         Refresh();
@@ -199,6 +315,7 @@ public partial class FilamentsViewModel : ObservableObject
     private void DeleteRoll(FilamentRollModel? roll)
     {
         if (roll == null) return;
+        if (App.Accounts?.AllowAdmin("excluir filamento") != true) return;
         var res = MessageBox.Show($"Excluir '{roll.Material} {roll.ColorName}' do estoque?",
             "Confirmar exclusão", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (res != MessageBoxResult.Yes) return;

@@ -1,4 +1,4 @@
-using BambuMonitor.Data.Repositories;
+﻿using BambuMonitor.Data.Repositories;
 using BambuMonitor.Models;
 
 namespace BambuMonitor.Services;
@@ -34,6 +34,9 @@ public sealed class AlertService
         // O cache em memória sozinho é perdido ao fechar o aplicativo. Para falhas de impressão,
         // consulte o SQLite e não reapresente a mesma ocorrência histórica após reiniciar.
         if (category == AlertCategory.PrintFailed && _repo.ExistsByDedupeKey(key)) return null;
+        // Uma queda durante suspensão/retomada do Windows deve gerar no máximo um alerta
+        // enquanto a ocorrência anterior ainda estiver pendente de reconhecimento.
+        if (category == AlertCategory.Disconnected && _repo.ExistsUnacknowledgedByDedupeKey(key)) return null;
         var cooldown = TimeSpan.FromMinutes(Math.Clamp(prefs.DedupeCooldownMinutes, 1, 240));
         if (_dedupeCache.TryGetValue(key, out var last) && (DateTime.UtcNow - last) < cooldown)
         {

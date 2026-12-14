@@ -11,6 +11,8 @@ public partial class ProjectLot : ObservableObject
     [ObservableProperty] private string name = "Lote";
     [ObservableProperty] private int quantity;
     [ObservableProperty] private int ready;
+
+    public override string ToString() => string.IsNullOrWhiteSpace(Name) ? "Lote sem nome" : Name;
 }
 
 /// <summary>
@@ -26,24 +28,24 @@ public partial class ProjectModel : ObservableObject
     [ObservableProperty] private string clientName = string.Empty;
     [ObservableProperty] private string notes = string.Empty;
 
-    [ObservableProperty] private int piecesPerPlate = 8;
+    [ObservableProperty] private int piecesPerPlate = 1;
     /// <summary>Tempo de uma placa em hh:mm[:ss] (ex.: 09:07:00).</summary>
-    [ObservableProperty] private string timePerPlateText = "09:07:00";
-    [ObservableProperty] private double gramsPerPiece = 29.94;
-    [ObservableProperty] private double pricePerKg = 89.37;
+    [ObservableProperty] private string timePerPlateText = string.Empty;
+    [ObservableProperty] private double gramsPerPiece;
+    [ObservableProperty] private double pricePerKg;
     /// <summary>Reserva de filamento, em % de UMA placa (a planilha usa 10%).</summary>
     [ObservableProperty] private double reservePercent = 10;
 
-    [ObservableProperty] private int printerCount = 3;
+    [ObservableProperty] private int printerCount = 1;
     /// <summary>Parte inicial do trabalho (%) em velocidade padrão (a planilha usa 15%).</summary>
-    [ObservableProperty] private double slowPhasePercent = 15;
+    [ObservableProperty] private double slowPhasePercent;
     /// <summary>Velocidade após a base inferior, em % (a planilha usa 124).</summary>
-    [ObservableProperty] private double speedBoostPercent = 124;
+    [ObservableProperty] private double speedBoostPercent = 100;
 
     [ObservableProperty] private double printerWatts = 0; // 0 = usar padrão das configurações
     [ObservableProperty] private bool includeEnergy = true;
     [ObservableProperty] private bool includeOperational = true;
-    [ObservableProperty] private double marginPercent = 40;
+    [ObservableProperty] private double marginPercent;
 
     [ObservableProperty] private DateTime startDate = DateTime.Today;
 
@@ -63,16 +65,8 @@ public partial class ProjectModel : ObservableObject
     [JsonIgnore]
     public double TimePerPlateHours => ProjectMath.ParseHours(TimePerPlateText);
 
-    public static ProjectModel CreateFromSpreadsheetTemplate() => new()
-    {
-        Name = "Arara CARREFOUR",
-        ClientName = "Carrefour",
-        Lots =
-        [
-            new ProjectLot { Name = "Loja 1", Quantity = 76, Ready = 77 },
-            new ProjectLot { Name = "Loja 2", Quantity = 70, Ready = 63 }
-        ]
-    };
+    public override string ToString() => string.IsNullOrWhiteSpace(Name) ? "Projeto sem nome" : Name;
+
 }
 
 public static class ProjectMath

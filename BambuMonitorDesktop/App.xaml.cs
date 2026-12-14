@@ -13,14 +13,25 @@ namespace BambuMonitor;
 
 public partial class App : Application
 {
+    internal static AccountSession? Accounts { get; private set; }
     private ServiceProvider? _serviceProvider;
     private MainWindow? _mainWindow;
     private Mutex? _singleInstanceMutex;
     private bool _ownsSingleInstanceMutex;
+    internal bool SavingSuppressed { get; private set; }
+
+    internal void ExitAfterRestoringDatabase()
+    {
+        SavingSuppressed = true;
+        _mainWindow?.ForceCloseApplication();
+        Shutdown();
+    }
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        var updateReceipt = Environment.GetEnvironmentVariable("EXPOMIX_UPDATE_RECEIPT");
+        var skipUpdate = !string.IsNullOrWhiteSpace(updateReceipt) || e.Args.Contains("--skip-update");
 
         // Impede duas instâncias simultâneas para o mesmo usuário do Windows.
         // O mutex permanece vivo durante toda a execução do aplicativo.
@@ -76,6 +87,8 @@ public partial class App : Application
             splash?.SetStatus("Abrindo banco de dados...");
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Render);
             await store.InitializeAsync();
+            Accounts = _serviceProvider.GetRequiredService<AccountSession>();
+            Accounts.Initialize();
 
             // Verifica a release mais recente antes de iniciar os módulos de monitoramento.
             // Uma impressão ativa (inclusive pausada/preparando) sempre adia a atualização.
@@ -85,15 +98,22 @@ public partial class App : Application
                 BambuMonitor.Models.PrinterStatus.Printing or
                 BambuMonitor.Models.PrinterStatus.Preparing or
                 BambuMonitor.Models.PrinterStatus.Paused);
-            if (await _serviceProvider.GetRequiredService<UpdateService>().TryInstallUpdateAsync(printingInProgress))
+            var updateProgress = new Progress<string>(message =>
+            {
+                if (splash is not null && splash.IsVisible)
+                    splash.SetStatus(message);
+            });
+            if (!skipUpdate && await _serviceProvider.GetRequiredService<UpdateService>()
+                .TryInstallUpdateAsync(printingInProgress, updateProgress))
                 return;
 
             splash?.SetStatus("Preparando módulos...");
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Render);
             _serviceProvider.GetRequiredService<ComponentHealthService>().Start();
             _serviceProvider.GetRequiredService<EnergyTrackingService>().Start();
-            _serviceProvider.GetRequiredService<JobAnalysisService>().Start();
-            _serviceProvider.GetRequiredService<AxisTravelService>().Start();
+            var analyses = _serviceProvider.GetRequiredService<JobAnalysisService>();
+            analyses.Start();
+            await analyses.RefreshSavedFilesAsync();
             _serviceProvider.GetRequiredService<JobRecorderService>().Start();
             _serviceProvider.GetRequiredService<ProjectTrackingService>().Start();
 
@@ -110,17 +130,23 @@ public partial class App : Application
 
             windowsIntegration.NotificationClicked += tag => Dispatcher.Invoke(() =>
             {
+                if (Accounts.Current == null && !Accounts.Prompt()) return;
                 _mainWindow.RestoreFromTray();
                 if (tag is BambuMonitor.Models.AlertItem alert) _mainWindow.OpenAlert(alert);
             });
-            windowsIntegration.OpenRequested += () => Dispatcher.Invoke(() => _mainWindow.RestoreFromTray());
+            windowsIntegration.OpenRequested += () => Dispatcher.Invoke(() =>
+            {
+                if (Accounts.Current != null || Accounts.Prompt()) _mainWindow.RestoreFromTray();
+            });
             windowsIntegration.NavigateRequested += section => Dispatcher.Invoke(() =>
             {
+                if (Accounts.Current == null && !Accounts.Prompt()) return;
                 _mainWindow.RestoreFromTray();
                 _mainWindow.NavigateAndHighlight(section);
             });
             windowsIntegration.WallModeRequested += () => Dispatcher.Invoke(() =>
             {
+                if (Accounts.Current == null && !Accounts.Prompt()) return;
                 var wallVm = _serviceProvider.GetRequiredService<WallModeViewModel>();
                 new WallModeWindow(wallVm).Show();
             });
@@ -133,16 +159,30 @@ public partial class App : Application
             });
 
             MainWindow = _mainWindow;
+            if (!string.IsNullOrWhiteSpace(updateReceipt))
+                System.IO.File.WriteAllText(updateReceipt, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+            if (!startInTray && !(store.Settings.Windows.StartInTray && startMinimized))
+            {
+                splash?.Close();
+                splash = null;
+                if (!Accounts.Prompt()) { Shutdown(); return; }
+            }
             if (startInTray || store.Settings.Windows.StartInTray && startMinimized)
             {
                 // Keep hidden in tray
             }
             else
             {
-                if (startMinimized || store.Settings.Windows.StartMinimized)
-                    _mainWindow.WindowState = WindowState.Minimized;
+                // Abertura normal, centralizada e em primeiro plano; a opção de bandeja continua respeitada.
+                _mainWindow.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                _mainWindow.WindowState = WindowState.Normal;
                 _mainWindow.Show();
+                _mainWindow.Activate();
+                _mainWindow.Topmost = true;
+                _mainWindow.Topmost = false;
+                _mainWindow.Focus();
             }
+
         }
         catch (Exception ex)
         {
@@ -160,6 +200,8 @@ public partial class App : Application
     private static void ConfigureServices(IServiceCollection services)
     {
         services.AddSingleton<LoggingService>();
+        services.AddSingleton<AccountSession>();
+        services.AddSingleton<ChangeJournal>();
         services.AddSingleton<UpdateService>();
         services.AddSingleton<SecretProtectionService>();
         services.AddSingleton<AppDbContext>();
@@ -172,6 +214,8 @@ public partial class App : Application
 
         services.AddSingleton<ThemeService>();
         services.AddSingleton<CostCalculationService>();
+        services.AddSingleton<PrinterFilamentAssignments>();
+        services.AddSingleton<FilamentAccountingService>();
         services.AddSingleton<ProjectCalculationService>();
         services.AddSingleton<JobAnalysisService>();
         services.AddSingleton<AxisTravelService>();
@@ -183,7 +227,6 @@ public partial class App : Application
         services.AddSingleton<AlertService>();
         services.AddSingleton<ExportService>();
         services.AddSingleton<WindowsIntegrationService>();
-        services.AddSingleton<DemoSimulationService>();
         services.AddSingleton<BambuLanMqttService>();
         services.AddSingleton<AppWorkspaceStore>();
 
@@ -205,10 +248,13 @@ public partial class App : Application
     {
         if (_serviceProvider != null)
         {
-            _serviceProvider.GetService<EnergyTrackingService>()?.Flush();
-            _serviceProvider.GetService<ComponentHealthService>()?.Save();
-            _serviceProvider.GetService<ProjectTrackingService>()?.Save();
-            _serviceProvider.GetService<AppWorkspaceStore>()?.SaveAll(quiet: true);
+            if (!SavingSuppressed)
+            {
+                _serviceProvider.GetService<EnergyTrackingService>()?.Flush();
+                _serviceProvider.GetService<ComponentHealthService>()?.Save();
+                _serviceProvider.GetService<ProjectTrackingService>()?.Save();
+                _serviceProvider.GetService<AppWorkspaceStore>()?.SaveAll(quiet: true);
+            }
             _serviceProvider.GetService<WindowsIntegrationService>()?.Dispose();
             _serviceProvider.Dispose();
         }

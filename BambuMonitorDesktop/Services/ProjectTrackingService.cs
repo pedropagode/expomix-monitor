@@ -37,16 +37,32 @@ public sealed class ProjectTrackingService
         _started = true;
 
         var list = _json.Load<List<ProjectModel>>(StoreKey, () => []);
-        if (list.Count == 0) list.Add(ProjectModel.CreateFromSpreadsheetTemplate());
+        var removed = list.RemoveAll(IsUntouchedExample);
         foreach (var p in list) Projects.Add(p);
+        if (removed > 0) Save();
 
         _store.StateTicked += OnTick;
         _recorder.JobEnded += OnJobEnded;
         OnTick();
     }
 
+    private static bool IsUntouchedExample(ProjectModel project) =>
+        project.Name == "Arara CARREFOUR" && project.ClientName == "Carrefour" &&
+        project.PrintLinks.Count == 0 && project.Log.Count == 0 && string.IsNullOrWhiteSpace(project.Notes) &&
+        project.PiecesPerPlate == 8 && project.GramsPerPiece == 29.94 && project.PricePerKg == 89.37 &&
+        project.TimePerPlateText == "09:07:00" && project.Lots.Count == 2 &&
+        project.Lots[0] is { Name: "Loja 1", Quantity: 76, Ready: 77 } &&
+        project.Lots[1] is { Name: "Loja 2", Quantity: 70, Ready: 63 };
+
+    public void ReloadFromDatabase()
+    {
+        Projects.Clear();
+        foreach (var project in _json.Load<List<ProjectModel>>(StoreKey, () => [])) Projects.Add(project);
+    }
+
     public void Save()
     {
+        if (!_started) return;
         _json.Save(StoreKey, Projects.ToList());
         _dirty = false;
         _lastSave = DateTime.Now;
@@ -119,7 +135,7 @@ public sealed class ProjectTrackingService
                     continue;
                 }
                 link.LiveStatus = printer.StatusLabel;
-                link.IsPrintingNow = printer.Status is PrinterStatus.Printing or PrinterStatus.Preparing;
+                link.IsPrintingNow = printer.Status is PrinterStatus.Printing or PrinterStatus.Preparing or PrinterStatus.Paused;
                 link.LiveProgress = printer.ProgressPercent ?? 0;
                 link.LiveJob = string.IsNullOrWhiteSpace(printer.CurrentJobName) ? "—" : printer.CurrentJobName;
                 link.LiveDetail = link.IsPrintingNow
@@ -139,11 +155,13 @@ public sealed class ProjectTrackingService
 
     public void Adjust(ProjectModel project, ProjectLot lot, int delta, string reason)
     {
+        using var change = ChangeJournal.Begin("Ajustar quantidade do lote");
         if (delta == 0) return;
         int before = lot.Ready;
         lot.Ready = Math.Max(0, lot.Ready + delta);
         int applied = lot.Ready - before;
         if (applied == 0) return;
+        App.Accounts?.Audit($"Ajustou '{lot.Name}' em '{project.Name}' · {before} → {lot.Ready} peças prontas.");
 
         AddLog(project, new ProjectLogEntry
         {
@@ -155,6 +173,7 @@ public sealed class ProjectTrackingService
 
     public void Revert(ProjectModel project, ProjectLogEntry entry)
     {
+        using var change = ChangeJournal.Begin("Reverter lançamento do lote");
         if (!entry.CanRevert) return;
         var lot = project.Lots.FirstOrDefault(l => l.Id == entry.LotId);
         if (lot != null) lot.Ready = Math.Max(0, lot.Ready - entry.Delta);

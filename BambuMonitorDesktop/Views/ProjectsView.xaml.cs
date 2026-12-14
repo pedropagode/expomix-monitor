@@ -12,6 +12,13 @@ namespace BambuMonitor.Views;
 
 public partial class ProjectsView : UserControl
 {
+    private void Ready_SourceUpdated(object sender, System.Windows.Data.DataTransferEventArgs e)
+    {
+        if (sender is System.Windows.FrameworkElement { DataContext: BambuMonitor.Models.ProjectLot lot } &&
+            DataContext is BambuMonitor.ViewModels.ProjectsViewModel vm)
+            App.Accounts?.Audit($"Editou '{lot.Name}' em '{vm.SelectedProject?.Name}' para {lot.Ready} peças prontas.");
+    }
+
     public ProjectsView()
     {
         InitializeComponent();

@@ -21,12 +21,37 @@ public partial class PrintJobRecord : ObservableObject
     public DateTime StartedAt { get; set; } = DateTime.Now;
     public DateTime? EndedAt { get; set; }
     public int DurationMinutes { get; set; }
-    public double FilamentGrams { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilamentDisplay), nameof(MeasurementSourceLabel))]
+    private double filamentGrams;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MeasurementSourceLabel))]
+    private string filamentSource = string.Empty;
+
+    public string? FilamentSlotSnapshotJson { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPendingFilamentCost), nameof(CostDisplay))]
+    private string? filamentBreakdownJson;
+
+    public bool HasPendingFilamentCost => FilamentBreakdownJson != null
+        ? (System.Text.Json.JsonSerializer.Deserialize<List<FilamentCharge>>(FilamentBreakdownJson) ?? [])
+            .Any(c => !c.PricePerKg.HasValue)
+        : FilamentGrams > 0 && FilamentCostBrl <= 0;
+
+    public string CostDisplay => HasPendingFilamentCost ? $"R$ {TotalCostBrl:0.00} (parcial)" : $"R$ {TotalCostBrl:0.00}";
+
+    public double? AxisXMillimeters { get; set; }
+    public double? AxisYMillimeters { get; set; }
+    public double? AxisZMillimeters { get; set; }
+    public string TravelDisplay => AxisXMillimeters.HasValue
+        ? $"{AxisXMillimeters / 1000:0.###} / {AxisYMillimeters / 1000:0.###} / {AxisZMillimeters / 1000:0.###} m"
+        : "Indisponível";
+    public string FilamentDisplay => FilamentGrams > 0 ? $"{FilamentGrams:0.0##} g" : "Indisponível";
     public bool IsConsumptionEstimated { get; set; } = true;
     public double FilamentCostBrl { get; set; }
     public double EnergyCostBrl { get; set; }
     public double OperationalCostBrl { get; set; }
-    public double TotalCostBrl => FilamentCostBrl + EnergyCostBrl + OperationalCostBrl;
+    public double TotalCostBrl => FilamentCostBrl + EnergyCostBrl;
     public JobOutcome Outcome { get; set; } = JobOutcome.Completed;
     public string Notes { get; set; } = string.Empty;
     public bool IsDemo { get; set; }
@@ -39,7 +64,13 @@ public partial class PrintJobRecord : ObservableObject
         _ => "Em andamento"
     };
 
-    public string MeasurementSourceLabel => IsConsumptionEstimated ? "Estimado" : "Medido";
+    public string MeasurementSourceLabel => FilamentGrams <= 0 ? "Indisponível" : FilamentSource switch
+    {
+        "file" => "Arquivo",
+        "measured" => "Medido",
+        "estimate" => "Estimado",
+        _ => IsConsumptionEstimated ? "Estimado" : "Origem anterior"
+    };
     public string DurationDisplay => PrinterModel.FormatMinutes(DurationMinutes);
 }
 
@@ -67,6 +98,6 @@ public class PrinterCostBreakdown
     public double FilamentCostBrl { get; set; }
     public double EnergyCostBrl { get; set; }
     public double OperationalCostBrl { get; set; }
-    public double TotalCostBrl => FilamentCostBrl + EnergyCostBrl + OperationalCostBrl;
+    public double TotalCostBrl => FilamentCostBrl + EnergyCostBrl;
     public bool HasEstimatedValues { get; set; }
 }

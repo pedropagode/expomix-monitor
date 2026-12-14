@@ -27,7 +27,7 @@ public sealed partial class ThemeService
     {
         ThemePreset.DarkPremium => new ThemePalette
         {
-            Name = "Dark Premium",
+            Name = "Escuro Premium",
             Primary = "#22C55E",
             Secondary = "#3B82F6",
             Background = "#0B0F14",
@@ -48,7 +48,7 @@ public sealed partial class ThemeService
         },
         ThemePreset.OledBlack => new ThemePalette
         {
-            Name = "OLED Black",
+            Name = "Preto OLED",
             Primary = "#10B981",
             Secondary = "#60A5FA",
             Background = "#000000",
@@ -69,7 +69,7 @@ public sealed partial class ThemeService
         },
         ThemePreset.Light => new ThemePalette
         {
-            Name = "Light",
+            Name = "Claro",
             Primary = "#16A34A",
             Secondary = "#2563EB",
             Background = "#F4F6F9",
@@ -90,7 +90,7 @@ public sealed partial class ThemeService
         },
         ThemePreset.Graphite => new ThemePalette
         {
-            Name = "Graphite",
+            Name = "Grafite",
             Primary = "#38BDF8",
             Secondary = "#818CF8",
             Background = "#141619",
@@ -111,7 +111,7 @@ public sealed partial class ThemeService
         },
         ThemePreset.IndustrialGreen => new ThemePalette
         {
-            Name = "Industrial Green",
+            Name = "Verde Industrial",
             Primary = "#78D69B",
             Secondary = "#34D399",
             Background = "#0E1410",
@@ -132,7 +132,7 @@ public sealed partial class ThemeService
         },
         ThemePreset.MidnightBlue => new ThemePalette
         {
-            Name = "Midnight Blue",
+            Name = "Azul Noturno",
             Primary = "#3B82F6",
             Secondary = "#06B6D4",
             Background = "#080E1E",
@@ -153,7 +153,7 @@ public sealed partial class ThemeService
         },
         ThemePreset.PurpleNeon => new ThemePalette
         {
-            Name = "Purple Neon",
+            Name = "Roxo Neon",
             Primary = "#A855F7",
             Secondary = "#EC4899",
             Background = "#0C0914",
@@ -171,6 +171,30 @@ public sealed partial class ThemeService
             ChartSecondary = "#EC4899",
             ButtonBg = "#261D40",
             SelectionBg = "#7E22CE"
+        },
+        ThemePreset.Sakura => new ThemePalette
+        {
+            Name = "Sakura · Rosa & Ameixa", Primary = "#F472B6", Secondary = "#C084FC",
+            Background = "#170D18", Surface = "#241526", SurfaceElevated = "#332037", Border = "#50334F",
+            TextPrimary = "#FFF1F7", TextMuted = "#C7A8BC", StatusOnline = "#86EFAC", StatusIdle = "#93C5FD",
+            StatusPaused = "#FCD34D", StatusError = "#FB7185", StatusOffline = "#8B7A89",
+            ChartPrimary = "#F472B6", ChartSecondary = "#C084FC", ButtonBg = "#3A2440", SelectionBg = "#BE185D"
+        },
+        ThemePreset.Arctic => new ThemePalette
+        {
+            Name = "Ártico · Gelo & Ciano", Primary = "#22D3EE", Secondary = "#818CF8",
+            Background = "#07131D", Surface = "#0D202D", SurfaceElevated = "#153143", Border = "#24495B",
+            TextPrimary = "#E8FAFF", TextMuted = "#9ABBC9", StatusOnline = "#4ADE80", StatusIdle = "#38BDF8",
+            StatusPaused = "#FBBF24", StatusError = "#FB7185", StatusOffline = "#647C89",
+            ChartPrimary = "#22D3EE", ChartSecondary = "#818CF8", ButtonBg = "#19394B", SelectionBg = "#0E7490"
+        },
+        ThemePreset.Copper => new ThemePalette
+        {
+            Name = "Cobre · Oficina", Primary = "#F59E0B", Secondary = "#FB7185",
+            Background = "#17120D", Surface = "#241B14", SurfaceElevated = "#33271D", Border = "#59402B",
+            TextPrimary = "#FFF7ED", TextMuted = "#C6AD91", StatusOnline = "#84CC16", StatusIdle = "#38BDF8",
+            StatusPaused = "#FBBF24", StatusError = "#F87171", StatusOffline = "#817568",
+            ChartPrimary = "#F59E0B", ChartSecondary = "#FB7185", ButtonBg = "#44301E", SelectionBg = "#B45309"
         },
         _ => GetPresetPalette(ThemePreset.DarkPremium)
     };

@@ -1,4 +1,4 @@
-<UserControl x:Class="BambuMonitor.Views.AlertsView"
+﻿<UserControl x:Class="BambuMonitor.Views.AlertsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,12">
@@ -8,7 +8,10 @@
                     <TextBlock Text="Central de Alertas e Notificações" FontSize="22" FontWeight="Bold"/>
                     <TextBlock Text="Alertas deduplicados com gravidade, horário, origem e reconhecimento" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
                 </StackPanel>
-                <Button DockPanel.Dock="Right" Content="Reconhecer Todos" Style="{StaticResource PrimaryButton}" Command="{Binding AcknowledgeAllCommand}" VerticalAlignment="Center"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Limpar reconhecidos" Command="{Binding ClearAcknowledgedCommand}" Margin="0,0,8,0" ToolTip="Remove apenas alertas já reconhecidos"/>
+                    <Button Content="Reconhecer Todos" Style="{StaticResource PrimaryButton}" Command="{Binding AcknowledgeAllCommand}"/>
+                </StackPanel>
             </DockPanel>
 
             <!-- Summary + Filters -->

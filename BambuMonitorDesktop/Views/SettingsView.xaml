@@ -8,12 +8,33 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,12">
-            <TextBlock Text="Configurações do Sistema" FontSize="22" FontWeight="Bold"/>
-            <TextBlock Text="Separação dedicada para preferências gerais, personalização visual, conexões LAN e integração Windows" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="Configurações" FontSize="25" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <Expander Header="Diagnóstico do aplicativo">
+                <Border Style="{StaticResource CardBorder}" Margin="0,8,0,0">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Verificar agora" Command="{Binding RunDiagnosticsCommand}"
+                                VerticalAlignment="Top" Margin="12,0,0,0"/>
+                        <TextBlock Text="{Binding DiagnosticsSummary}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+            </Expander>
+            <TextBlock Text="Entre como Admin para editar preferências, conexões e backup." Margin="0,8,0,0"
+                       Foreground="{DynamicResource TextMutedBrush}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding CanEditSettings}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
         </StackPanel>
 
-        <TabControl Grid.Row="1"
+        <TabControl Grid.Row="1" Visibility="{Binding CanEditSettings, Converter={StaticResource BoolToVis}}"
                     SelectedIndex="{Binding SelectedTabIndex}"
                     Background="Transparent"
                     BorderThickness="0">
@@ -105,10 +126,10 @@
                                 <TextBlock Text="Intervalo de atualização da interface (segundos)" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
                                 <TextBox Text="{Binding RefreshIntervalSeconds}" Width="120" HorizontalAlignment="Left" Margin="0,0,0,12"/>
 
-                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Ativar simulação do Modo Demonstração (dados marcados como DEMO)"
-                                          IsChecked="{Binding DemoModeEnabled}" Margin="0,0,0,10"/>
                                 <CheckBox Style="{StaticResource SwitchStyle}" Content="Recolher o menu lateral automaticamente em janelas estreitas"
                                           IsChecked="{Binding AutoCollapseSidebar}" Margin="0,0,0,12"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="Abrir o histórico com todas as datas"
+                                          IsChecked="{Binding ShowFullHistory}" Margin="0,0,0,12"/>
                                 <TextBlock Text="{Binding AutoSaveStatus}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,12"/>
 
                                 <StackPanel Orientation="Horizontal">
@@ -118,17 +139,6 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource CardBorder}">
-                            <StackPanel>
-                                <TextBlock Text="Dados de Demonstração" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                <TextBlock Text="Os dados demonstrativos são isolados das suas impressoras reais. Você pode restaurar ou remover os dados DEMO a qualquer momento."
-                                           FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="Restaurar Dados DEMO" Command="{Binding RestoreDemoDataCommand}" Margin="0,0,10,0"/>
-                                    <Button Content="Remover Todos Dados DEMO" Style="{StaticResource DangerButton}" Command="{Binding ClearDemoDataCommand}"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -299,7 +309,6 @@
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,10">
                                     <TextBlock Text="Pareamento LAN Bambu Lab A1 (Somente Leitura)" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <Button DockPanel.Dock="Right" Content="+ Nova Real" Command="{Binding NewRealPrinterFormCommand}"/>
                                 </DockPanel>
 
                                 <TextBlock Text="Conexão local via MQTT sobre TLS (porta 8883) em modo somente leitura. Códigos de acesso são criptografados com DPAPI do Windows e nunca gravados em logs."

@@ -1,7 +1,7 @@
 {
   "GitHubOwner": "pedropagode",
   "GitHubRepository": "expomix-monitor",
-  "ReleaseAssetName": "EXPOMIX-BAMBU-win-x64.exe",
+  "ReleaseAssetPrefix": "EXPOMIX_BAMBUv",
   "CheckOnStartup": true,
   "DeferWhilePrinting": true
 }

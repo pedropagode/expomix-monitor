@@ -6,6 +6,7 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using BambuMonitor.Models;
+using BambuMonitor.Data.Repositories;
 using BambuMonitor.Services;
 using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 
@@ -16,6 +17,9 @@ public partial class HistoryViewModel : ObservableObject
     private readonly AppWorkspaceStore _store;
     private readonly ExportService _exportService;
     private readonly JobAnalysisService _analysis;
+    private readonly JobHistoryRepository _jobRepo;
+    private readonly JobRecorderService _recorder;
+    private readonly LoggingService _logger;
 
     [ObservableProperty] private string selectedPrinter = "Todas";
     [ObservableProperty] private string selectedMaterial = "Todos";
@@ -50,12 +54,30 @@ public partial class HistoryViewModel : ObservableObject
     public string[] MaterialFilterOptions { get; } = ["Todos", "PLA", "PETG", "ABS", "TPU", "ASA", "PA"];
     public string[] OutcomeFilterOptions { get; } = ["Todos", "Concluído", "Cancelado", "Falha"];
 
-    public HistoryViewModel(AppWorkspaceStore store, ExportService exportService, JobAnalysisService analysis)
+    public HistoryViewModel(AppWorkspaceStore store, ExportService exportService, JobAnalysisService analysis, JobHistoryRepository jobRepo, LoggingService logger, JobRecorderService recorder)
     {
         _analysis = analysis;
         _store = store;
         _exportService = exportService;
+        _jobRepo = jobRepo;
+        _recorder = recorder;
+        _logger = logger;
+        if (store.Settings.ShowFullHistory) { dateFrom = null; dateTo = null; }
         _store.CollectionsReloaded += Refresh;
+        _store.Jobs.CollectionChanged += (_, change) =>
+        {
+            if (change.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add)
+                System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    Refresh();
+                    if (IsDayView) OpenDay(DayDate);
+                }));
+        };
+        _analysis.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+        {
+            Refresh();
+            if (IsDayView) OpenDay(DayDate);
+        }));
     }
 
     partial void OnSelectedPrinterChanged(string value) => ApplyFilters();
@@ -133,7 +155,11 @@ public partial class HistoryViewModel : ObservableObject
         DayTitle = pt.TextInfo.ToTitleCase(DayDate.ToString("dddd, dd 'de' MMMM 'de' yyyy", pt));
 
         var jobs = _store.Jobs.Where(j => j.StartedAt.Date == DayDate || (j.EndedAt.HasValue && j.EndedAt.Value.Date == DayDate)).ToList();
-        var items = jobs.Select(j => new DayJobItem(j, _analysis.TryGet(j.JobName, j.PrinterId))
+        var items = jobs.Select(j => new DayJobItem(
+            j,
+            _analysis.TryGet(j),
+            _analysis,
+            _store.Printers.FirstOrDefault(p => p.Id == j.PrinterId), ConfirmCompleted)
         {
             IsHighlighted = highlightPrinterId != null && j.PrinterId == highlightPrinterId
         }).ToList();
@@ -155,10 +181,42 @@ public partial class HistoryViewModel : ObservableObject
     }
 
     [RelayCommand] private void CloseDay() => IsDayView = false;
+    private void ConfirmCompleted(PrintJobRecord job)
+    {
+        if (App.Accounts?.AllowAdmin("confirmar impressão concluída") != true) return;
+        App.Accounts.Audit("Ação solicitada · confirmar impressão concluída");
+       
+        if (System.Windows.MessageBox.Show("Você confirma que esta impressão terminou? O percurso e o consumo completos serão contabilizados com o arquivo disponível.",
+            "Confirmar conclusão", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        _recorder.ConfirmCompleted(job);
+        Refresh();
+        OpenDay(DayDate, job.PrinterId);
+    }
+
     [RelayCommand] private void PrevDay() => OpenDay(DayDate.AddDays(-1));
     [RelayCommand] private void NextDay() => OpenDay(DayDate.AddDays(1));
     [RelayCommand] private void Today() => OpenDay(DateTime.Today);
     [RelayCommand] private void OpenJobDay(PrintJobRecord? job) { if (job != null) OpenDay(job.StartedAt.Date, job.PrinterId); }
+    [RelayCommand]
+    private void DeleteJob(PrintJobRecord? job)
+    {
+        if (App.Accounts?.AllowAdmin("remover impressão") != true) return;
+        App.Accounts.Audit("Ação solicitada · remover impressão");
+       
+        if (job == null) return;
+        var answer = System.Windows.MessageBox.Show(
+            $"Deseja remover permanentemente a impressão '{job.JobName}' de {job.PrinterName} do histórico?\nEsta ação não pode ser desfeita.",
+            "Confirmar remoção", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning, System.Windows.MessageBoxResult.No);
+        if (answer != System.Windows.MessageBoxResult.Yes) return;
+        using var change = ChangeJournal.Begin("Excluir impressão");
+        _jobRepo.Delete(job.Id);
+        _store.Jobs.Remove(job);
+        _logger.Info("History", $"Impressão removida do histórico: {job.JobName} ({job.PrinterName}), ID {job.Id}.");
+        Refresh();
+        if (IsDayView) OpenDay(DayDate);
+        _store.NotifyToast("Impressão removida do histórico.");
+    }
+
     [RelayCommand] private void ToggleJob(DayJobItem? item) { if (item != null) item.IsExpanded = !item.IsExpanded; }
 
     private void BuildCalendar()
@@ -240,8 +298,15 @@ public partial class HistoryViewModel : ObservableObject
         };
         if (dlg.ShowDialog() == true)
         {
-            _exportService.ExportJobsPdf(dlg.FileName, FilteredJobs);
-            _store.NotifyToast("Relatório PDF exportado com sucesso.");
+            try
+            {
+                _exportService.ExportJobsPdf(dlg.FileName, FilteredJobs);
+                _store.NotifyToast("Relatório PDF exportado com sucesso.");
+            }
+            catch (Exception ex)
+            {
+                _store.NotifyToast($"Falha ao exportar PDF: {ex.Message}", true);
+            }
         }
     }
 }
@@ -251,15 +316,92 @@ public partial class HistoryViewModel : ObservableObject
 public partial class DayJobItem : ObservableObject
 {
     public PrintJobRecord Job { get; }
-    public GcodeAnalysis? Analysis { get; }
+    [ObservableProperty] private GcodeAnalysis? analysis;
+    private readonly JobAnalysisService _analysisService;
+    private readonly PrinterModel? _printer;
+    private readonly Action<PrintJobRecord> _confirmCompleted;
 
     [ObservableProperty] private bool isHighlighted;
     [ObservableProperty] private bool isExpanded;
 
-    public DayJobItem(PrintJobRecord job, GcodeAnalysis? analysis)
+    public DayJobItem(PrintJobRecord job, GcodeAnalysis? analysis, JobAnalysisService analysisService, PrinterModel? printer, Action<PrintJobRecord> confirmCompleted)
     {
         Job = job;
         Analysis = analysis;
+        _analysisService = analysisService;
+        _printer = printer;
+        _confirmCompleted = confirmCompleted;
+    }
+
+    public bool CanConfirmCompleted => Job.Outcome == JobOutcome.Cancelled;
+
+    [RelayCommand]
+    private void ConfirmCompleted()
+    {
+        if (App.Accounts?.AllowAdmin("confirmar impressão concluída") != true) return;
+        _confirmCompleted(Job);
+    }
+
+    public bool IsAnalysisMissing => Analysis == null;
+
+    partial void OnAnalysisChanged(GcodeAnalysis? value)
+    {
+        OnPropertyChanged(nameof(IsAnalysisMissing));
+        OnPropertyChanged(nameof(AnalysisText));
+        OnPropertyChanged(nameof(FilamentText));
+    }
+
+    [RelayCommand]
+    private async Task RetryGcodeSearch()
+    {
+        if (App.Accounts?.AllowAdmin("buscar G-code") != true) return;
+        App.Accounts.Audit("Ação solicitada · buscar G-code");
+       
+        if (Analysis != null) return;
+        if (_printer == null)
+        {
+            System.Windows.MessageBox.Show("A impressora vinculada a esta impressão não foi encontrada. Não é possível consultar o FTPS.", "Buscar G-code", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(_printer.IpAddress) || string.IsNullOrWhiteSpace(_printer.EncryptedAccessCode))
+        {
+            System.Windows.MessageBox.Show("Configure o IP e o Access Code LAN da impressora em Manutenção antes de tentar novamente.", "Buscar G-code", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            await _analysisService.TryAutoAnalyzeAsync(_printer, Job.JobName, Job.JobName + ".3mf", forceRetry: true, jobId: Job.Id);
+            Analysis = _analysisService.TryGet(Job);
+            if (Analysis == null)
+                System.Windows.MessageBox.Show(
+                    "O arquivo ainda não foi localizado ou não pôde ser analisado. Confira se a impressora está ligada e na mesma rede, e consulte o Registro do aplicativo para ver o motivo.",
+                    "G-code não encontrado", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show($"Não foi possível buscar/analisar o G-code: {ex.Message}", "Buscar G-code", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
+    }
+
+    [RelayCommand]
+    private async Task LinkGcodeAsync()
+    {
+        if (App.Accounts?.AllowAdmin("vincular G-code") != true) return;
+        App.Accounts.Audit("Ação solicitada · vincular G-code");
+       
+        var picker = new Microsoft.Win32.OpenFileDialog { Filter = "G-code fatiado (*.gcode;*.3mf)|*.gcode;*.3mf" };
+        if (picker.ShowDialog() != true) return;
+        try
+        {
+            Analysis = await _analysisService.AnalyzeFileAsync(picker.FileName, "Arquivo vinculado",
+                Job.JobName, Job.PrinterId, Job.Id);
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show($"Falha ao vincular o arquivo: {ex.Message}", "Vincular G-code",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
     }
 
     public string TimeRange => Job.EndedAt.HasValue
@@ -273,23 +415,41 @@ public partial class DayJobItem : ObservableObject
         JobOutcome.Cancelled => "StatusPaused",
         _ => "StatusIdle"
     };
-    public string FilamentText => $"{Job.FilamentGrams:0.0} g ({Job.MeasurementSourceLabel.ToLowerInvariant()})";
-    public string CostText => $"Filamento R$ {Job.FilamentCostBrl:0.00} · Energia R$ {Job.EnergyCostBrl:0.00} · Operacional R$ {Job.OperationalCostBrl:0.00} = R$ {Job.TotalCostBrl:0.00}";
+    public string FilamentText => $"{Job.FilamentDisplay} · {Job.MeasurementSourceLabel}";
+    public string CostText => $"Filamento R$ {Job.FilamentCostBrl:0.00} · Energia R$ {Job.EnergyCostBrl:0.00} · {Job.CostDisplay}";
+    public string ConsumptionDetails
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Job.FilamentBreakdownJson)) return "";
+            var items = System.Text.Json.JsonSerializer.Deserialize<List<FilamentCharge>>(Job.FilamentBreakdownJson) ?? [];
+            return string.Join(Environment.NewLine, items.Select(i =>
+                $"{i.Description} · {i.Profile} · {i.Grams:0.##} g × {(i.PricePerKg is double price ? $"R$ {price:0.00}/kg = R$ {i.Cost:0.00}" : "preço pendente")} · baixa {i.StockDeductedGrams:0.##} g · {i.MatchSource}"));
+        }
+    }
+
     public string AnalysisText => Analysis != null
         ? $"{Analysis.Summary} (fonte: {Analysis.Source})"
         : "Arquivo ainda não analisado — importe o .3mf em Manutenção para contar trocas e cortes.";
     public string NotesText => string.IsNullOrWhiteSpace(Job.Notes) ? "—" : Job.Notes;
 
     [RelayCommand]
-    private void OpenInBambuStudio()
+    private async Task OpenInBambuStudio()
     {
-        var path = Analysis?.LocalFilePath;
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        try
         {
-            System.Windows.MessageBox.Show("O arquivo 3MF não está disponível localmente. Faça uma nova impressão com a captura FTPS ativa ou importe o arquivo em Manutenção.", "Arquivo indisponível", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
+            if (Analysis == null)
+                throw new InvalidOperationException("Esta impressão ainda não possui análise. Use 'Buscar G-code' para localizar o projeto na impressora.");
+            if (_printer == null)
+                throw new InvalidOperationException("A impressora vinculada a esta impressão não foi encontrada.");
+
+            var path = await _analysisService.EnsureLocalProjectAsync(Analysis, _printer, Job.JobName);
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            OnPropertyChanged(nameof(AnalysisText));
         }
-        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
-        catch (Exception ex) { System.Windows.MessageBox.Show($"Não foi possível abrir o arquivo: {ex.Message}", "Bambu Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show($"Não foi possível recuperar/abrir o projeto no Bambu Studio.\\n\\n{ex.Message}", "Bambu Studio", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
     }
 }

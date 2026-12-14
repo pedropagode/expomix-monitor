@@ -14,6 +14,7 @@ public partial class MaintenanceViewModel : ObservableObject
     private readonly ComponentHealthService _health;
     private readonly JobAnalysisService _analysisService;
     private readonly AxisTravelService _axisTravel;
+    private readonly JobRecorderService _recorder;
 
     [ObservableProperty] private string selectedFilter = "Todas";
     [ObservableProperty] private string? editingId;
@@ -47,17 +48,17 @@ public partial class MaintenanceViewModel : ObservableObject
         "Limpeza da mesa",
         "Limpeza do bico",
         "Verificação de correias",
-        "Lubrificação",
         "Inspeção de ventiladores",
         "Verificação do extrusor",
         "Limpeza de componentes",
         "Inspeção de desgaste"
     ];
 
-    public MaintenanceViewModel(AppWorkspaceStore store, ComponentHealthService health, JobAnalysisService analysisService, AxisTravelService axisTravel)
+    public MaintenanceViewModel(AppWorkspaceStore store, ComponentHealthService health, JobAnalysisService analysisService, AxisTravelService axisTravel, JobRecorderService recorder)
     {
         _analysisService = analysisService;
         _axisTravel = axisTravel;
+        _recorder = recorder;
         _store = store;
         _health = health;
         _store.CollectionsReloaded += Refresh;
@@ -66,9 +67,16 @@ public partial class MaintenanceViewModel : ObservableObject
         {
             HealthAttentionCount = _health.Items.Count(i => i.Status != MaintenanceDueStatus.Ok);
             RebuildUpcoming();
+            UpdateAxisTravelSummary();
         };
         _analysisService.Changed += UpdatePendingAnalysis;
         _axisTravel.Changed += UpdateAxisTravelSummary;
+        if (App.Accounts is { } accounts)
+            accounts.Changed += () =>
+            {
+                if (!accounts.IsAdmin)
+                    foreach (var item in _health.Items) item.IsEditing = false;
+            };
     }
 
     partial void OnSelectedHealthPrinterChanged(PrinterModel? value) { RebuildHealthGroups(); UpdateAxisTravelSummary(); }
@@ -79,14 +87,16 @@ public partial class MaintenanceViewModel : ObservableObject
         var printer = SelectedHealthPrinter ?? _store.Printers.FirstOrDefault();
         if (printer == null) { AxisTravelSummary = "Cadastre uma impressora para iniciar o acompanhamento dos eixos."; return; }
         var c = _axisTravel.Get(printer.Id);
-        string Since(string key, double total)
+        string Since(string key)
         {
             var item = _health.Items.FirstOrDefault(i => i.PrinterId == printer.Id && i.Key == key);
-            return Math.Max(0, total - (item?.LastDoneDistanceMillimeters ?? 0)).ToString("0.###");
+            return ((item == null ? 0 : _health.GetDistanceSinceService(item)) / 1000).ToString("0.###");
         }
-        AxisTravelSummary = $"{printer.Name} · Total acumulado: X {c.XMillimeters/1000:0.###} m | Y {c.YMillimeters/1000:0.###} m | Z {c.ZMillimeters/1000:0.###} m. " +
-            $"Desde a última lubrificação: X {Since("lube-x", c.XMillimeters)} m | Y {Since("lube-y", c.YMillimeters)} m | Z {Since("lube-z", c.ZMillimeters)} m. " +
-            $"Impressões analisadas: {c.AnalyzedJobs}.";
+        var completedJobs = _store.Jobs.Count(j => j.PrinterId == printer.Id && !j.IsDemo && j.Outcome == JobOutcome.Completed);
+        var missingGcode = Math.Max(0, completedJobs - c.AnalyzedJobs);
+        AxisTravelSummary = $"{printer.Name} · Total somado do histórico: X {c.XMillimeters/1000:0.###} m | Y {c.YMillimeters/1000:0.###} m | Z {c.ZMillimeters/1000:0.###} m. " +
+            $"Desde a última lubrificação: X {Since("lube-x")} m | Y {Since("lube-y")} m | Z {Since("lube-z")} m. " +
+            $"G-code associado: {c.AnalyzedJobs}/{completedJobs} impressões concluídas; {missingGcode} sem arquivo compatível no histórico.";
     }
 
     private void RebuildHealthGroups()
@@ -115,21 +125,49 @@ public partial class MaintenanceViewModel : ObservableObject
 
     private void UpdatePendingAnalysis()
     {
-        int pending = _store.Jobs.Where(j => !j.IsDemo).Select(j => JobAnalysisService.Normalize(j.JobName)).Distinct()
-            .Count(k => k.Length > 0 && _analysisService.Analyses.All(a => a.Key != k));
+        int pending = _store.Jobs.Count(j => !j.IsDemo && j.Outcome == JobOutcome.Completed &&
+            !j.AxisXMillimeters.HasValue && _analysisService.TryGet(j) == null);
         PendingAnalysisText = pending == 0 ? "Todos os arquivos dos trabalhos registrados já foram analisados."
             : $"{pending} arquivo(s) de trabalhos registrados ainda não foram analisados — importe o .3mf abaixo (a leitura automática pela rede depende da impressora).";
     }
 
-    public void ScheduleOnDate(ComponentHealthItem item, DateTime date) => _health.ScheduleOn(item, date);
+    [RelayCommand]
+    private void UndoAxisService(ComponentHealthItem? item)
+    {
+        if (item?.CanUndoAxisService != true || App.Accounts?.AllowAdmin("desfazer lubrificação", requestSignIn: true) != true) return;
+        if (MessageBox.Show("Desfazer o último registro de lubrificação deste eixo?",
+            "Desfazer lubrificação", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            _health.UndoAxisService(item);
+    }
 
+    public void ScheduleOnDate(ComponentHealthItem item, DateTime date)
+    {
+        if (App.Accounts?.AllowAdmin("agendar manutenção", requestSignIn: true) != true) return;
+        App.Accounts.Audit($"Agendou {item.Title} para {date:dd/MM/yyyy} ({item.PrinterName}).");
+        _health.ScheduleOn(item, date);
+    }
+
+    [RelayCommand]
+    private async Task RecalculateAxisTravelAsync()
+    {
+        if (App.Accounts?.AllowAdmin("recalcular percurso", requestSignIn: true) != true) return;
+        App.Accounts.Audit("Ação solicitada · recalcular percurso");
+       
+        await _analysisService.RefreshSavedFilesAsync();
+        _recorder.UpdateHistoryWithAnalysis();
+        _store.NotifyToast("Histórico e percurso recalculados.");
+    }
     public async Task ImportFilesAsync(IEnumerable<string> paths)
     {
+        if (App.Accounts?.AllowAdmin("importar G-code de manutenção", requestSignIn: true) != true) return;
+        App.Accounts.Audit("Ação solicitada · importar G-code de manutenção");
+       
         foreach (var path in paths)
         {
             try
             {
-                var a = await _analysisService.AnalyzeFileAsync(path, "Arquivo importado");
+                // Associa a análise à impressora selecionada; assim os percursos entram no histórico correto.
+                var a = await _analysisService.AnalyzeFileAsync(path, "Arquivo importado", printerId: SelectedHealthPrinter?.Id);
                 _store.NotifyToast($"{a.FileName}: {a.Summary}");
             }
             catch (Exception ex)
@@ -140,13 +178,28 @@ public partial class MaintenanceViewModel : ObservableObject
         UpdatePendingAnalysis();
     }
 
-    [RelayCommand] private void RemoveAnalysis(GcodeAnalysis? a) { if (a != null) _analysisService.Remove(a); }
+    [RelayCommand] private void RemoveAnalysis(GcodeAnalysis? a) {
+        if (App.Accounts?.AllowAdmin("remover análise de G-code", requestSignIn: true) != true) return;
+        App.Accounts.Audit("Ação solicitada · remover análise de G-code");
+        if (a != null) _analysisService.Remove(a); }
 
-    [RelayCommand] private void HealthDone(ComponentHealthItem? item) { if (item != null) _health.MarkDone(item); }
-    [RelayCommand] private void HealthSchedule(ComponentHealthItem? item) { if (item != null) _health.Schedule(item); }
-    [RelayCommand] private void HealthClearSchedule(ComponentHealthItem? item) { if (item != null) _health.ClearSchedule(item); }
+    [RelayCommand] private void HealthDone(ComponentHealthItem? item) {
+        if (App.Accounts?.AllowAdmin("registrar manutenção realizada", requestSignIn: true) != true) return;
+        App.Accounts.Audit("Ação solicitada · registrar manutenção realizada");
+        if (item != null) _health.MarkDone(item); }
+    [RelayCommand] private void HealthSchedule(ComponentHealthItem? item) {
+        if (App.Accounts?.AllowAdmin("agendar manutenção", requestSignIn: true) != true) return;
+        App.Accounts.Audit("Ação solicitada · agendar manutenção");
+        if (item != null) _health.Schedule(item); }
+    [RelayCommand] private void HealthClearSchedule(ComponentHealthItem? item) {
+        if (App.Accounts?.AllowAdmin("limpar agendamento", requestSignIn: true) != true) return;
+        App.Accounts.Audit("Ação solicitada · limpar agendamento");
+        if (item != null) _health.ClearSchedule(item); }
     [RelayCommand] private void HealthToggleEdit(ComponentHealthItem? item)
     {
+        if (App.Accounts?.AllowAdmin("ajustar manutenção", requestSignIn: true) != true) return;
+        App.Accounts.Audit("Ação solicitada · ajustar manutenção");
+       
         if (item == null) return;
         if (item.IsEditing) _health.ApplyEdit(item); else item.IsEditing = true;
     }
@@ -186,6 +239,9 @@ public partial class MaintenanceViewModel : ObservableObject
     [RelayCommand]
     private void SaveTask()
     {
+        if (App.Accounts?.AllowAdmin("salvar tarefa de manutenção", requestSignIn: true) != true) return;
+        App.Accounts.Audit("Ação solicitada · salvar tarefa de manutenção");
+       
         if (string.IsNullOrWhiteSpace(FormTitle))
         {
             _store.NotifyToast("Informe o título da tarefa de manutenção.", isError: true);
@@ -239,6 +295,9 @@ public partial class MaintenanceViewModel : ObservableObject
     [RelayCommand]
     private void MarkExecuted(MaintenanceTask? task)
     {
+        if (App.Accounts?.AllowAdmin("registrar execução de tarefa", requestSignIn: true) != true) return;
+        App.Accounts.Audit("Ação solicitada · registrar execução de tarefa");
+       
         if (task == null) return;
         _store.MarkMaintenanceDone(task);
         Refresh();
@@ -247,6 +306,9 @@ public partial class MaintenanceViewModel : ObservableObject
     [RelayCommand]
     private void DeleteTask(MaintenanceTask? task)
     {
+        if (App.Accounts?.AllowAdmin("remover tarefa de manutenção", requestSignIn: true) != true) return;
+        App.Accounts.Audit("Ação solicitada · remover tarefa de manutenção");
+       
         if (task == null) return;
         var res = MessageBox.Show($"Excluir tarefa '{task.Title}'?", "Confirmar exclusão",
             MessageBoxButton.YesNo, MessageBoxImage.Question);

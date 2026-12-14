@@ -17,7 +17,7 @@ public sealed class BambuLanMqttService : IDisposable
     private readonly ConcurrentDictionary<string, PrinterMqttSession> _sessions = new();
     // Só considera FAILED uma falha nova se esta sessão observou antes um estado ativo.
     // Isso impede que o último estado FAILED, enviado como snapshot ao iniciar, gere alerta repetido.
-    private readonly ConcurrentDictionary<string, byte> _activeJobObserved = new();
+    private readonly ConcurrentDictionary<string, DateTime> _activeJobObserved = new();
 
     public event Action<PrinterModel>? TelemetryUpdated;
     public event Action<PrinterModel, string, string>? PrinterEventDetected;
@@ -138,21 +138,27 @@ public sealed class BambuLanMqttService : IDisposable
         while (!session.Cts.IsCancellationRequested)
         {
             using var client = factory.CreateMqttClient();
-            client.ApplicationMessageReceivedAsync += e =>
+            client.ApplicationMessageReceivedAsync += async e =>
             {
                 // Uma sessão substituída não pode atualizar o estado da sessão mais recente.
-                if (!IsCurrentSession(session)) return Task.CompletedTask;
+                if (!IsCurrentSession(session)) return;
                 try
                 {
                     var json = Encoding.UTF8.GetString(e.ApplicationMessage.PayloadSegment);
-                    ApplyReadOnlyTelemetry(printer, json);
-                    TelemetryUpdated?.Invoke(printer);
+                    void Apply()
+                    {
+                        if (!IsCurrentSession(session)) return;
+                        ApplyReadOnlyTelemetry(printer, json);
+                        TelemetryUpdated?.Invoke(printer);
+                    }
+                    var dispatcher = System.Windows.Application.Current?.Dispatcher;
+                    if (dispatcher == null || dispatcher.CheckAccess()) Apply();
+                    else await dispatcher.InvokeAsync(Apply);
                 }
                 catch (Exception ex)
                 {
                     _logger.Warn("MQTT", $"Payload inválido de {printer.Name}: {ex.Message}");
                 }
-                return Task.CompletedTask;
             };
 
             try
@@ -321,10 +327,12 @@ public sealed class BambuLanMqttService : IDisposable
         if (TryGetInt(print, "layer_num", out var layer)) printer.CurrentLayer = layer;
         if (TryGetInt(print, "total_layer_num", out var totalLayers)) printer.TotalLayers = totalLayers;
 
+        if (print.TryGetProperty("gcode_file", out var gcodeEl) && gcodeEl.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(gcodeEl.GetString()))
+            printer.CurrentGcodeFileName = gcodeEl.GetString()!;
         if (print.TryGetProperty("subtask_name", out var subEl) && subEl.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(subEl.GetString()))
             printer.CurrentJobName = subEl.GetString()!;
-        else if (print.TryGetProperty("gcode_file", out var gcodeEl) && gcodeEl.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(gcodeEl.GetString()))
-            printer.CurrentJobName = System.IO.Path.GetFileName(gcodeEl.GetString()!);
+        else if (!string.IsNullOrWhiteSpace(printer.CurrentGcodeFileName))
+            printer.CurrentJobName = System.IO.Path.GetFileName(printer.CurrentGcodeFileName);
 
         if (print.TryGetProperty("gcode_state", out var stateEl) && stateEl.ValueKind == JsonValueKind.String)
         {
@@ -334,8 +342,9 @@ public sealed class BambuLanMqttService : IDisposable
             // significa que uma falha acabou de acontecer nesta execução do aplicativo.
             if (rawState is "RUNNING" or "PREPARE" or "PAUSE")
             {
-                _activeJobObserved[printer.Id] = 0;
+                _activeJobObserved[printer.Id] = DateTime.UtcNow;
                 printer.PendingFailedJob = false;
+                printer.PendingCompletedJob = false;
             }
 
             // FAILED é o resultado do trabalho anterior, não um estado operacional permanente.
@@ -352,10 +361,19 @@ public sealed class BambuLanMqttService : IDisposable
                     printer.Status is PrinterStatus.Disconnected or PrinterStatus.Connecting or PrinterStatus.WaitingData
                     ? "Ociosa" : printer.StatusLabel)
             };
+            if (rawState == "FINISH")
+            {
+                bool completedDuringThisSession = _activeJobObserved.TryRemove(printer.Id, out var lastActive) &&
+                    DateTime.UtcNow - lastActive < TimeSpan.FromMinutes(2);
+                printer.PendingCompletedJob = completedDuringThisSession;
+                printer.PendingFailedJob = false;
+            }
             if (rawState == "FAILED")
             {
-                bool failedDuringThisSession = _activeJobObserved.TryRemove(printer.Id, out _);
+                bool failedDuringThisSession = _activeJobObserved.TryRemove(printer.Id, out var lastActive) &&
+                    DateTime.UtcNow - lastActive < TimeSpan.FromMinutes(2);
                 printer.PendingFailedJob = failedDuringThisSession;
+                printer.PendingCompletedJob = false;
                 if (failedDuringThisSession)
                     printer.LastErrorDetail = "A impressora informou falha no último trabalho.";
                 else
@@ -372,10 +390,10 @@ public sealed class BambuLanMqttService : IDisposable
             }
             if (rawState is "IDLE" or "FINISH")
             {
-                _activeJobObserved.TryRemove(printer.Id, out _);
                 printer.PendingFailedJob = false;
                 // O trabalho já foi arquivado pelo JobRecorder; não deixar progresso 100% preso no cartão ocioso.
-                printer.CurrentJobName = "—";
+                if (rawState == "IDLE" && !printer.PendingCompletedJob) printer.CurrentJobName = "—";
+                printer.CurrentGcodeFileName = string.Empty;
                 printer.CurrentJobPreviewPath = string.Empty;
                 printer.ProgressPercent = null;
                 printer.RemainingMinutes = null;
@@ -403,14 +421,17 @@ public sealed class BambuLanMqttService : IDisposable
         if (print.TryGetProperty("ams", out var amsEl) && amsEl.TryGetProperty("ams", out var unitsEl) && unitsEl.ValueKind == JsonValueKind.Array)
         {
             var parsedSlots = new List<AmsSlotModel>();
-            int.TryParse(amsEl.TryGetProperty("tray_now", out var tn) ? tn.ToString() : "-1", out var trayNow);
+            var trayNow = int.TryParse(amsEl.TryGetProperty("tray_now", out var tn) ? tn.ToString() : "-1", out var activeTray)
+                ? activeTray : -1;
 
             foreach (var unit in unitsEl.EnumerateArray())
             {
+                int.TryParse(unit.TryGetProperty("id", out var unitId) ? unitId.ToString() : "0", out var amsIndex);
                 if (!unit.TryGetProperty("tray", out var traysEl) || traysEl.ValueKind != JsonValueKind.Array) continue;
                 foreach (var tray in traysEl.EnumerateArray())
                 {
                     int.TryParse(tray.TryGetProperty("id", out var idEl) ? idEl.ToString() : "0", out var id);
+                    id += amsIndex * 4;
                     var type = tray.TryGetProperty("tray_type", out var tEl) && tEl.ValueKind == JsonValueKind.String ? tEl.GetString() ?? "" : "";
                     var hexRaw = tray.TryGetProperty("tray_color", out var cEl) && cEl.ValueKind == JsonValueKind.String ? cEl.GetString() ?? "" : "";
                     var hex = hexRaw.Length >= 6 ? "#" + hexRaw[..6] : "#64748B";
@@ -422,6 +443,7 @@ public sealed class BambuLanMqttService : IDisposable
                         Material = type,
                         ColorName = string.IsNullOrWhiteSpace(type) ? "Vazio" : type,
                         ColorHex = hex,
+                        ReportedColorHex = FilamentProfiles.Hex(hexRaw),
                         RemainingPercent = remPct,
                         IsActive = id == trayNow,
                         IsAvailable = !string.IsNullOrWhiteSpace(type)
@@ -435,10 +457,29 @@ public sealed class BambuLanMqttService : IDisposable
                 }
             }
             if (parsedSlots.Count > 0)
-                printer.AmsSlots = parsedSlots;
+                printer.AmsSlots = parsedSlots.Concat(printer.AmsSlots.Where(slot => slot.SlotIndex == 255)).ToList();
+        }
+        if (print.TryGetProperty("vt_tray", out var externalTray) && externalTray.ValueKind == JsonValueKind.Object)
+        {
+            var material = externalTray.TryGetProperty("tray_type", out var type) ? type.ToString() : "";
+            var raw = externalTray.TryGetProperty("tray_color", out var color) ? FilamentProfiles.Hex(color.ToString()) : null;
+            var active = print.TryGetProperty("ams", out var externalAms) &&
+                externalAms.TryGetProperty("tray_now", out var now) && now.ToString() == "254";
+            printer.AmsSlots = printer.AmsSlots.Where(slot => slot.SlotIndex != 255).Append(new AmsSlotModel
+            {
+                SlotIndex = 255, Material = material, ColorName = material, ReportedColorHex = raw,
+                ColorHex = raw ?? "#64748B", IsAvailable = material.Length > 0, IsActive = active
+            }).ToList();
         }
 
-        DemoSimulationService.AppendTelemetryPoint(printer);
+        printer.RecentTelemetry.Add(new TelemetryPoint
+        {
+            Timestamp = DateTime.Now,
+            NozzleTemp = printer.NozzleTemp,
+            BedTemp = printer.BedTemp,
+            Progress = printer.ProgressPercent
+        });
+        if (printer.RecentTelemetry.Count > 120) printer.RecentTelemetry.RemoveAt(0);
         printer.RefreshFormattedFields();
     }
 

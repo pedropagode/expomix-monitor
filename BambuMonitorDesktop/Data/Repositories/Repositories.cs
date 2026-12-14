@@ -233,6 +233,8 @@ public sealed class FilamentRepository
                 DiameterMm = r.GetDouble(r.GetOrdinal("DiameterMm")),
                 AcquiredDate = DateTime.TryParse(r.GetString(r.GetOrdinal("AcquiredDate")), out var dt) ? dt : DateTime.Today,
                 Notes = r.GetString(r.GetOrdinal("Notes")),
+                CatalogSku = r.GetString(r.GetOrdinal("CatalogSku")),
+                CatalogLine = r.GetString(r.GetOrdinal("CatalogLine")),
                 LowStockThresholdGrams = r.GetDouble(r.GetOrdinal("LowStockThresholdGrams")),
                 IsDemo = r.GetInt32(r.GetOrdinal("IsDemo")) == 1
             });
@@ -248,11 +250,11 @@ public sealed class FilamentRepository
             INSERT INTO Filaments (
                 Id, Material, ColorName, ColorHex, Brand, InitialGramsPerRoll,
                 RemainingGrams, RollsCount, PricePerKg, DiameterMm, AcquiredDate,
-                Notes, LowStockThresholdGrams, IsDemo
+                Notes, LowStockThresholdGrams, IsDemo, CatalogSku, CatalogLine
             ) VALUES (
                 $id, $mat, $color, $hex, $brand, $initG,
                 $remG, $rolls, $price, $diam, $acq,
-                $notes, $thresh, $demo
+                $notes, $thresh, $demo, $sku, $line
             )
             ON CONFLICT(Id) DO UPDATE SET
                 Material=excluded.Material, ColorName=excluded.ColorName, ColorHex=excluded.ColorHex,
@@ -260,7 +262,7 @@ public sealed class FilamentRepository
                 RemainingGrams=excluded.RemainingGrams, RollsCount=excluded.RollsCount,
                 PricePerKg=excluded.PricePerKg, DiameterMm=excluded.DiameterMm,
                 AcquiredDate=excluded.AcquiredDate, Notes=excluded.Notes,
-                LowStockThresholdGrams=excluded.LowStockThresholdGrams, IsDemo=excluded.IsDemo;
+                LowStockThresholdGrams=excluded.LowStockThresholdGrams, IsDemo=excluded.IsDemo, CatalogSku=excluded.CatalogSku, CatalogLine=excluded.CatalogLine;
             """;
         cmd.Parameters.AddWithValue("$id", f.Id);
         cmd.Parameters.AddWithValue("$mat", f.Material);
@@ -275,6 +277,8 @@ public sealed class FilamentRepository
         cmd.Parameters.AddWithValue("$acq", f.AcquiredDate.ToString("yyyy-MM-dd"));
         cmd.Parameters.AddWithValue("$notes", f.Notes ?? string.Empty);
         cmd.Parameters.AddWithValue("$thresh", f.LowStockThresholdGrams);
+        cmd.Parameters.AddWithValue("$sku", f.CatalogSku);
+        cmd.Parameters.AddWithValue("$line", f.CatalogLine);
         cmd.Parameters.AddWithValue("$demo", f.IsDemo ? 1 : 0);
         cmd.ExecuteNonQuery();
     }
@@ -303,13 +307,17 @@ public sealed class JobHistoryRepository
 
     public JobHistoryRepository(AppDbContext db) => _db = db;
 
-    public List<PrintJobRecord> GetAll(int limit = 500)
+    // Histórico completo: a manutenção por percurso precisa considerar todas as impressões,
+    // não apenas as 500 mais recentes. Passe limit > 0 somente quando uma tela pedir paginação.
+    public List<PrintJobRecord> GetAll(int limit = 0)
     {
         var list = new List<PrintJobRecord>();
         using var conn = _db.CreateConnection();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT * FROM PrintJobs ORDER BY StartedAt DESC LIMIT $lim;";
-        cmd.Parameters.AddWithValue("$lim", limit);
+        cmd.CommandText = limit > 0
+            ? "SELECT * FROM PrintJobs ORDER BY StartedAt DESC LIMIT $lim;"
+            : "SELECT * FROM PrintJobs ORDER BY StartedAt DESC;";
+        if (limit > 0) cmd.Parameters.AddWithValue("$lim", limit);
         using var r = cmd.ExecuteReader();
         while (r.Read())
         {
@@ -325,6 +333,12 @@ public sealed class JobHistoryRepository
                 EndedAt = r.IsDBNull(r.GetOrdinal("EndedAt")) ? null : DateTime.Parse(r.GetString(r.GetOrdinal("EndedAt"))),
                 DurationMinutes = r.GetInt32(r.GetOrdinal("DurationMinutes")),
                 FilamentGrams = r.GetDouble(r.GetOrdinal("FilamentGrams")),
+                FilamentSource = r.GetString(r.GetOrdinal("FilamentSource")),
+                FilamentSlotSnapshotJson = r["FilamentSlotSnapshotJson"] as string,
+                FilamentBreakdownJson = r["FilamentBreakdownJson"] as string,
+                AxisXMillimeters = r["AxisXMillimeters"] as double?,
+                AxisYMillimeters = r["AxisYMillimeters"] as double?,
+                AxisZMillimeters = r["AxisZMillimeters"] as double?,
                 IsConsumptionEstimated = r.GetInt32(r.GetOrdinal("IsConsumptionEstimated")) == 1,
                 FilamentCostBrl = r.GetDouble(r.GetOrdinal("FilamentCostBrl")),
                 EnergyCostBrl = r.GetDouble(r.GetOrdinal("EnergyCostBrl")),
@@ -345,11 +359,11 @@ public sealed class JobHistoryRepository
             INSERT OR REPLACE INTO PrintJobs (
                 Id, PrinterId, PrinterName, JobName, Material, ColorHex,
                 StartedAt, EndedAt, DurationMinutes, FilamentGrams, IsConsumptionEstimated,
-                FilamentCostBrl, EnergyCostBrl, OperationalCostBrl, Outcome, Notes, IsDemo
+                FilamentCostBrl, EnergyCostBrl, OperationalCostBrl, Outcome, Notes, IsDemo, FilamentSource, AxisXMillimeters, AxisYMillimeters, AxisZMillimeters, FilamentSlotSnapshotJson, FilamentBreakdownJson
             ) VALUES (
                 $id, $pid, $pname, $jname, $mat, $hex,
                 $start, $end, $dur, $grams, $est,
-                $fcost, $ecost, $ocost, $out, $notes, $demo
+                $fcost, $ecost, $ocost, $out, $notes, $demo, $source, $axisX, $axisY, $axisZ, $snapshot, $breakdown
             );
             """;
         cmd.Parameters.AddWithValue("$id", j.Id);
@@ -362,6 +376,12 @@ public sealed class JobHistoryRepository
         cmd.Parameters.AddWithValue("$end", (object?)j.EndedAt?.ToString("O") ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$dur", j.DurationMinutes);
         cmd.Parameters.AddWithValue("$grams", j.FilamentGrams);
+        cmd.Parameters.AddWithValue("$source", j.FilamentSource);
+        cmd.Parameters.AddWithValue("$snapshot", (object?)j.FilamentSlotSnapshotJson ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$breakdown", (object?)j.FilamentBreakdownJson ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$axisX", (object?)j.AxisXMillimeters ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$axisY", (object?)j.AxisYMillimeters ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$axisZ", (object?)j.AxisZMillimeters ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$est", j.IsConsumptionEstimated ? 1 : 0);
         cmd.Parameters.AddWithValue("$fcost", j.FilamentCostBrl);
         cmd.Parameters.AddWithValue("$ecost", j.EnergyCostBrl);
@@ -369,6 +389,15 @@ public sealed class JobHistoryRepository
         cmd.Parameters.AddWithValue("$out", (int)j.Outcome);
         cmd.Parameters.AddWithValue("$notes", j.Notes ?? string.Empty);
         cmd.Parameters.AddWithValue("$demo", j.IsDemo ? 1 : 0);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void Delete(string id)
+    {
+        using var conn = _db.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM PrintJobs WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$id", id);
         cmd.ExecuteNonQuery();
     }
 
@@ -469,6 +498,15 @@ public sealed class AlertRepository
         return cmd.ExecuteScalar() is not null;
     }
 
+    public bool ExistsUnacknowledgedByDedupeKey(string dedupeKey)
+    {
+        using var conn = _db.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM Alerts WHERE DedupeKey = $key AND IsAcknowledged = 0 LIMIT 1;";
+        cmd.Parameters.AddWithValue("$key", dedupeKey);
+        return cmd.ExecuteScalar() is not null;
+    }
+
     public void Insert(AlertItem a)
     {
         using var conn = _db.CreateConnection();
@@ -498,6 +536,14 @@ public sealed class AlertRepository
         cmd.Parameters.AddWithValue("$ack", ack ? 1 : 0);
         cmd.Parameters.AddWithValue("$id", id);
         cmd.ExecuteNonQuery();
+    }
+
+    public int DeleteAcknowledged()
+    {
+        using var conn = _db.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM Alerts WHERE IsAcknowledged = 1;";
+        return cmd.ExecuteNonQuery();
     }
 
     public void AcknowledgeAll()

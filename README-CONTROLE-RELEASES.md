@@ -1,10 +1,10 @@
-# Controle de build e publicação - EXPOMIX BAMBU
+﻿# Controle de build e publicação - EXPOMIX BAMBU
 
 ## Uso rápido
 
 Execute `EXPOMIX-CONTROLE.bat` na raiz do projeto.
 
-- **Build local:** escolhe a versão e gera `EXPOMIX-BAMBU-win-x64.exe`.
+- **Build local:** escolhe a versão e gera `EXPOMIX_BAMBUvX.Y.Z.exe`.
 - **Publicar:** escolhe a versão, informa título e changelog, compila e cria a GitHub Release.
 - **Reupload:** recompila e substitui uma release/tag existente. Exige digitar `EXCLUIR vX.Y.Z` para confirmar.
 
@@ -18,9 +18,9 @@ Execute `EXPOMIX-CONTROLE.bat` na raiz do projeto.
 
 ## Convenções
 
-Informe versões `MAJOR.MINOR.PATCH` (ex.: `2.6.2`). A tag é gerada como `v2.6.2`.
+Informe versões `MAJOR.MINOR.PATCH` (ex.: `2.6.5`). A tag é gerada como `v2.6.5`.
 As notas da release são solicitadas em várias linhas; uma linha vazia encerra a entrada.
-O pacote publicado usa o nome fixo `EXPOMIX-BAMBU-win-x64.exe`, esperado pelo atualizador dentro do EXE.
+O pacote publicado usa o nome versionado `EXPOMIX_BAMBUvX.Y.Z.exe`, calculado a partir da tag da release e esperado pelo atualizador dentro do EXE.
 
 ## Reupload
 

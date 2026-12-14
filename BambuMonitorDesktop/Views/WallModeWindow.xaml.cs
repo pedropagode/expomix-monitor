@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -10,10 +10,34 @@ namespace BambuMonitor.Views;
 
 public partial class WallModeWindow : Window
 {
+    private readonly System.Windows.Threading.DispatcherTimer _clock =
+        new() { Interval = TimeSpan.FromSeconds(1) };
+
     public WallModeWindow(WallModeViewModel vm)
     {
         InitializeComponent();
         DataContext = vm;
+        _clock.Tick += (_, _) => vm.ClockDisplay = DateTime.Now.ToString("dd/MM/yyyy · HH:mm:ss");
+        Loaded += (_, _) => _clock.Start();
+        Closed += (_, _) => _clock.Stop();
+    }
+
+    private void ToggleFullscreen_Click(object sender, RoutedEventArgs e) => ToggleFullscreen();
+
+    private void ToggleFullscreen()
+    {
+        if (WindowStyle == WindowStyle.None)
+        {
+            WindowState = WindowState.Normal;
+            WindowStyle = WindowStyle.SingleBorderWindow;
+            Width = 1050;
+            Height = 720;
+        }
+        else
+        {
+            WindowStyle = WindowStyle.None;
+            WindowState = WindowState.Maximized;
+        }
     }
 
     private void CloseWall_Click(object sender, RoutedEventArgs e) => Close();
@@ -31,7 +55,8 @@ public partial class WallModeWindow : Window
         if (grid == null) return;
 
         var available = Math.Max(1, ActualWidth - 60);
-        grid.Columns = Math.Clamp((int)(available / 470), 1, 5);
+        var columns = Math.Clamp((int)(available / 365), 1, 5);
+        grid.Columns = Math.Max(1, Math.Min(columns, PrinterWallItems.Items.Count));
     }
 
     private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
@@ -51,5 +76,6 @@ public partial class WallModeWindow : Window
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape) Close();
+        if (e.Key == Key.F11) { ToggleFullscreen(); e.Handled = true; }
     }
 }

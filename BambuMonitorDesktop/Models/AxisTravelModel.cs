@@ -10,5 +10,7 @@ public sealed class AxisTravelCounter
     public double YMillimeters { get; set; }
     public double ZMillimeters { get; set; }
     public int AnalyzedJobs { get; set; }
+    // Tokens persistidos impedem que o mesmo trabalho seja somado novamente após reiniciar o app.
+    public List<string> ProcessedJobTokens { get; set; } = [];
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
 }

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 namespace BambuMonitor.Services;
@@ -7,25 +8,30 @@ public sealed partial class LoggingService
 {
     private readonly string _logDir;
     private readonly object _lock = new();
-    private const long MaxFileBytes = 2 * 1024 * 1024;
-    private const int MaxFiles = 5;
+    private const long MaxFileBytes = 4 * 1024 * 1024;
+    private const int MaxFiles = 10;
 
     public string LogDirectory => _logDir;
 
     public LoggingService()
+        : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BambuMonitor", "logs"))
     {
-        _logDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "BambuMonitor",
-            "logs");
+    }
+
+    internal LoggingService(string logDirectory)
+    {
+        _logDir = logDirectory;
         Directory.CreateDirectory(_logDir);
     }
 
+    public void Debug(string category, string message) => Write("DEBUG", category, message);
     public void Info(string category, string message) => Write("INFO", category, message);
+    public void Audit(string category, string message) => Write("AUDIT", category, message);
     public void Warn(string category, string message) => Write("WARN", category, message);
     public void Error(string category, string message, Exception? ex = null)
     {
-        var full = ex == null ? message : $"{message} | {ex.GetType().Name}: {ex.Message}";
+        var full = ex == null ? message :
+            $"{message} | exception={ex.GetType().FullName} | HRESULT=0x{ex.HResult:X8} | message={ex.Message}{Environment.NewLine}{ex}";
         Write("ERROR", category, full);
     }
 
@@ -34,7 +40,8 @@ public sealed partial class LoggingService
         try
         {
             var sanitized = RedactSecrets(message);
-            var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{level}] [{category}] {sanitized}{Environment.NewLine}";
+            var now = DateTimeOffset.Now;
+            var line = $"[{now:yyyy-MM-dd HH:mm:ss.fff zzz}] [{level}] [{category}] [PID:{Environment.ProcessId}] [TID:{Environment.CurrentManagedThreadId}] {sanitized}{Environment.NewLine}";
             lock (_lock)
             {
                 var currentPath = Path.Combine(_logDir, "bambumonitor.log");

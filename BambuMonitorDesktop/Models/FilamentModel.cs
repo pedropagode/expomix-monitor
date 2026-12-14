@@ -14,6 +14,8 @@ public partial class FilamentRollModel : ObservableObject
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
 
+    [ObservableProperty] private string catalogSku = string.Empty;
+    [ObservableProperty] private string catalogLine = string.Empty;
     [ObservableProperty] private string material = "PLA";
     [ObservableProperty] private string colorName = "Preto";
     [ObservableProperty] private string colorHex = "#222222";
@@ -21,7 +23,7 @@ public partial class FilamentRollModel : ObservableObject
     [ObservableProperty] private double initialGramsPerRoll = 1000.0;
     [ObservableProperty] private double remainingGrams = 1000.0;
     [ObservableProperty] private int rollsCount = 1;
-    [ObservableProperty] private double pricePerKg = 110.0;
+    [ObservableProperty] private double pricePerKg;
     [ObservableProperty] private double diameterMm = 1.75;
     [ObservableProperty] private DateTime acquiredDate = DateTime.Today;
     [ObservableProperty] private string notes = string.Empty;

@@ -18,7 +18,7 @@ echo.
 if not "%BUILD_EXIT%"=="0" (
   echo A compilacao falhou. Envie o arquivo build-log.txt para diagnostico.
 ) else (
-  echo Executavel criado em publish\BambuMonitor.exe
+  echo Executavel criado em publish\EXPOMIX_BAMBUv[versao].exe
 )
 echo.
 pause

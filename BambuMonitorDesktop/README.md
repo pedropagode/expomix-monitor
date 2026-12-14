@@ -1,4 +1,4 @@
-# EXPOMIX BAMBU Desktop — v2.1
+# EXPOMIX BAMBU Desktop — v2.6.6
 
 Aplicativo desktop nativo em **C# / .NET 10 / WPF** para monitoramento, gerenciamento, estoque, custos e manutenção preventiva de impressoras 3D **Bambu Lab A1** no Windows 10/11 (64 bits).
 
@@ -58,7 +58,7 @@ O aplicativo verifica a release mais recente do GitHub na inicialização. Quand
 
 1. Crie um repositório GitHub para o projeto e envie a pasta do projeto mantendo `.github/workflows/release.yml`.
 2. Edite `Update/UpdateConfig.json` e informe o proprietário e o nome exato do repositório em `GitHubOwner` e `GitHubRepository`. Esses valores são publicados junto com o executável.
-3. Publique uma versão criando e enviando uma tag, por exemplo `v2.6.2`. O GitHub Actions compila o app em Windows x64, gera `EXPOMIX-BAMBU-win-x64.exe` e anexa à Release.
+3. Publique uma versão criando e enviando uma tag, por exemplo `v2.6.5`. O GitHub Actions compila o app em Windows x64, gera `EXPOMIX_BAMBUvX.Y.Z.exe` e anexa à Release.
 4. O asset precisa aparecer na Release como arquivo `.exe` único. O atualizador exige que o GitHub forneça o digest `sha256:` do asset; se o digest estiver ausente ou não conferir, o pacote é recusado.
 
 ### Dados, backup e recuperação
@@ -69,7 +69,7 @@ O aplicativo verifica a release mais recente do GitHub na inicialização. Quand
 - O executável é validado por SHA-256 e pela assinatura PE antes de ser instalado.
 - O download só é aceito via HTTPS e após comparação SHA-256 com o digest da release.
 
-**Importante:** a primeira distribuição é somente o arquivo `BambuMonitor.exe`. O `UpdateConfig.json` e o script auxiliar são incorporados ao executável durante a compilação; não é necessário distribuir a pasta `Update`. Configure o repositório no `UpdateConfig.json` antes de compilar.
+**Importante:** a distribuição é somente o arquivo `EXPOMIX_BAMBUvX.Y.Z.exe` correspondente à versão publicada. O `UpdateConfig.json` e o script auxiliar são incorporados ao executável durante a compilação; não é necessário distribuir a pasta `Update`. Configure o repositório no `UpdateConfig.json` antes de compilar.
 
 ## Como Compilar e Gerar o Executável (`win-x64` Self-Contained)
 

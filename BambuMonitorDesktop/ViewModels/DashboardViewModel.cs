@@ -18,6 +18,9 @@ public partial class DashboardViewModel : ObservableObject
     private string _lastTempSignature = string.Empty;
     private string _lastProdSignature = string.Empty;
     private string _layoutSignature = string.Empty;
+    private readonly Dictionary<string, ObservableCollection<double>> _liveLineValues = [];
+    private readonly Dictionary<string, DateTime> _liveLineLastTimestamp = [];
+    private string _liveLineMode = string.Empty;
 
     [ObservableProperty] private int totalPrinters;
     [ObservableProperty] private int onlinePrinters;
@@ -94,11 +97,19 @@ public partial class DashboardViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ToggleEditLayout() => IsEditLayoutMode = !IsEditLayoutMode;
+    private void ToggleEditLayout()
+    {
+        if (App.Accounts?.AllowAdmin("toggle edit layout") != true) return;
+        App.Accounts.Audit("Ação solicitada · toggle edit layout");
+        IsEditLayoutMode = !IsEditLayoutMode;
+    }
 
     [RelayCommand]
     private void MoveCardUp(DashboardCardConfig? card)
     {
+        if (App.Accounts?.AllowAdmin("move card up") != true) return;
+        App.Accounts.Audit("Ação solicitada · move card up");
+       
         if (card == null) return;
         var list = _store.Settings.Layout.Cards.OrderBy(c => c.Order).ToList();
         var idx = list.IndexOf(card);
@@ -111,6 +122,9 @@ public partial class DashboardViewModel : ObservableObject
     [RelayCommand]
     private void MoveCardDown(DashboardCardConfig? card)
     {
+        if (App.Accounts?.AllowAdmin("move card down") != true) return;
+        App.Accounts.Audit("Ação solicitada · move card down");
+       
         if (card == null) return;
         var list = _store.Settings.Layout.Cards.OrderBy(c => c.Order).ToList();
         var idx = list.IndexOf(card);
@@ -123,6 +137,9 @@ public partial class DashboardViewModel : ObservableObject
     [RelayCommand]
     private void ToggleCardVisibility(DashboardCardConfig? card)
     {
+        if (App.Accounts?.AllowAdmin("toggle card visibility") != true) return;
+        App.Accounts.Audit("Ação solicitada · toggle card visibility");
+       
         if (card == null) return;
         card.IsVisible = !card.IsVisible;
         _store.SaveSettings();
@@ -284,12 +301,11 @@ public partial class DashboardViewModel : ObservableObject
 
     private void UpdateLineChartIfChanged(bool force, ThemePalette pal, SKColor textColor, SKColor borderColor)
     {
-        var tempSig = SelectedLineMode + "|" + string.Join(",", _store.Printers.Select(p => $"{p.Id}:{p.RecentTelemetry.LastOrDefault()?.Timestamp.Ticks ?? 0}"));
-        if (!force && tempSig == _lastTempSignature) return;
-        _lastTempSignature = tempSig;
-
         if (SelectedLineMode == "Consumo Diário (g)")
         {
+            var signature = SelectedLineMode + "|" + _store.Jobs.Count + "|" + DateTime.Today;
+            if (!force && signature == _lastTempSignature) return;
+            _lastTempSignature = signature;
             int days = GetPeriodDays();
             var labels = new List<string>();
             var values = new List<double>();
@@ -299,49 +315,67 @@ public partial class DashboardViewModel : ObservableObject
                 labels.Add(date.ToString("dd/MM"));
                 values.Add(Math.Round(_store.Jobs.Where(j => j.StartedAt.Date == date).Sum(j => j.FilamentGrams), 1));
             }
-            LineSeries =
-            [
-                new LineSeries<double>
-                {
-                    Name = "Consumo (g)",
-                    Values = values,
-                    Stroke = new SolidColorPaint(ToSkColor(pal.ChartPrimary), 2.5f),
-                    Fill = new SolidColorPaint(ToSkColor(pal.ChartPrimary).WithAlpha(45)),
-                    GeometrySize = 6
-                }
-            ];
+            LineSeries = [new LineSeries<double>
+            {
+                Name = "Consumo (g)", Values = values,
+                Stroke = new SolidColorPaint(ToSkColor(pal.ChartPrimary), 2.5f),
+                Fill = new SolidColorPaint(ToSkColor(pal.ChartPrimary).WithAlpha(45)), GeometrySize = 6
+            }];
             LineXAxes = [ChartAxes.Category(labels, textColor)];
             LineYAxes = [ChartAxes.Value(textColor, borderColor)];
+            _liveLineValues.Clear();
+            _liveLineLastTimestamp.Clear();
+            _liveLineMode = string.Empty;
             return;
         }
 
         bool isNozzle = SelectedLineMode == "Temperatura do Bico (°C)";
-        var lineColors = new[] { pal.ChartPrimary, pal.ChartSecondary, pal.StatusPaused, pal.StatusError, "#A855F7" };
-        var seriesList = new List<ISeries>();
-        int ci = 0;
+        var printers = _store.Printers.Take(5).Where(p => p.RecentTelemetry.Count > 0).ToList();
+        bool rebuild = force || _liveLineMode != SelectedLineMode ||
+            !_liveLineValues.Keys.OrderBy(x => x).SequenceEqual(printers.Select(p => p.Id).OrderBy(x => x));
 
-        foreach (var p in _store.Printers.Take(5))
+        if (rebuild)
         {
-            var pts = p.RecentTelemetry
-                .Select(t => isNozzle ? (t.NozzleTemp ?? 0) : (t.BedTemp ?? 0))
-                .ToList();
-            if (pts.Count == 0) continue;
-
-            var color = ToSkColor(lineColors[ci++ % lineColors.Length]);
-            seriesList.Add(new LineSeries<double>
+            _liveLineValues.Clear();
+            _liveLineLastTimestamp.Clear();
+            var colors = new[] { pal.ChartPrimary, pal.ChartSecondary, pal.StatusPaused, pal.StatusError, "#A855F7" };
+            var series = new List<ISeries>();
+            int ci = 0;
+            foreach (var printer in printers)
             {
-                Name = p.Name,
-                Values = pts,
-                Stroke = new SolidColorPaint(color, 2.2f),
-                Fill = null,
-                GeometrySize = 0,
-                LineSmoothness = 0.45
-            });
+                var points = printer.RecentTelemetry.OrderBy(t => t.Timestamp).TakeLast(120).ToList();
+                var values = new ObservableCollection<double>(points.Select(t => isNozzle ? (t.NozzleTemp ?? 0) : (t.BedTemp ?? 0)));
+                _liveLineValues[printer.Id] = values;
+                _liveLineLastTimestamp[printer.Id] = points.LastOrDefault()?.Timestamp ?? DateTime.MinValue;
+                var color = ToSkColor(colors[ci++ % colors.Length]);
+                series.Add(new LineSeries<double>
+                {
+                    Name = printer.Name, Values = values, Stroke = new SolidColorPaint(color, 2.2f),
+                    Fill = null, GeometrySize = 0, LineSmoothness = 0.45
+                });
+            }
+            LineSeries = series.ToArray();
+            LineXAxes = [new Axis { ShowSeparatorLines = false, LabelsPaint = new SolidColorPaint(textColor), IsVisible = false }];
+            LineYAxes = [ChartAxes.Value(textColor, borderColor)];
+            _liveLineMode = SelectedLineMode;
         }
-
-        LineSeries = seriesList.ToArray();
-        LineXAxes = [new Axis { ShowSeparatorLines = false, LabelsPaint = new SolidColorPaint(textColor), IsVisible = false }];
-        LineYAxes = [ChartAxes.Value(textColor, borderColor)];
+        else
+        {
+            // Preserva as séries e acrescenta somente os novos pontos à direita.
+            foreach (var printer in printers)
+            {
+                var last = _liveLineLastTimestamp.GetValueOrDefault(printer.Id, DateTime.MinValue);
+                foreach (var point in printer.RecentTelemetry.Where(t => t.Timestamp > last).OrderBy(t => t.Timestamp))
+                {
+                    var values = _liveLineValues[printer.Id];
+                    values.Add(isNozzle ? (point.NozzleTemp ?? 0) : (point.BedTemp ?? 0));
+                    while (values.Count > 120) values.RemoveAt(0);
+                    _liveLineLastTimestamp[printer.Id] = point.Timestamp;
+                }
+            }
+        }
+        _lastTempSignature = SelectedLineMode + "|" +
+            string.Join(",", printers.Select(p => p.Id + ":" + (p.RecentTelemetry.LastOrDefault()?.Timestamp.Ticks ?? 0)));
     }
 
     private void UpdateBarChartIfChanged(bool force, ThemePalette pal, SKColor textColor, SKColor borderColor)

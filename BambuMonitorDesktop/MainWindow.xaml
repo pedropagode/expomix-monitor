@@ -11,7 +11,7 @@
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource BgBrush}"
         Foreground="{DynamicResource TextPrimaryBrush}"
-        Icon="pack://application:,,,/Assets/eagle.ico"
+        Icon="pack://application:,,,/BambuMonitor;component/Assets/eagle.ico"
         PreviewKeyDown="Window_PreviewKeyDown"
         StateChanged="Window_StateChanged"
         SizeChanged="Window_SizeChanged"
@@ -65,13 +65,8 @@
                                 WindowChrome.IsHitTestVisibleInChrome="True">
                             <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Menu}"/>
                         </Button>
-                        <ctrl:EagleLogo Width="28" Height="28" Margin="0,0,10,0"/>
+                        <ctrl:EagleLogo Width="38" Height="38" Margin="0,0,11,0"/>
                         <TextBlock Text="EXPOMIX BAMBU" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"/>
-                        <Border Background="{DynamicResource SecondarySoftBrush}" CornerRadius="5" Padding="6,2" Margin="10,0,0,0"
-                                VerticalAlignment="Center"
-                                Visibility="{Binding IsDemoModeActive, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="DEMO" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SecondaryBrush}"/>
-                        </Border>
                     </StackPanel>
 
                     <!-- Busca global (Ctrl+K) -->
@@ -144,8 +139,14 @@
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
                                 WindowChrome.IsHitTestVisibleInChrome="True">
+                        <TextBlock Text="{Binding AppVersion}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"
+                                   VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="Versão instalada"/>
                         <TextBlock Text="{Binding SyncStatusDisplay}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"
                                    VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <Button x:Name="AccountButton" Content="Entrar" Padding="10,4" Margin="0,0,6,0" Click="Account_Click"
+                                ToolTip="Trocar de conta ou gerenciar usuários"/>
+                        <Button Content="Registro" Padding="10,4" Margin="0,0,6,0" Click="OpenLog_Click"
+                                ToolTip="Ver o registro de eventos e alterações do aplicativo"/>
                         <Button Content="Modo Parede" Padding="10,4" Margin="0,0,10,0"
                                 Command="{Binding OpenWallModeCommand}"
                                 ToolTip="Abrir tela cheia de monitoramento para segundo monitor"/>
@@ -245,7 +246,7 @@
                                 <RadioButton x:Name="NavMaintenance" Style="{StaticResource NavItemButton}" Click="Nav_Click" Tag="Maintenance" ToolTip="Manutenção (Ctrl+7)">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                        <Path Style="{StaticResource NavIconPath}" Data="{StaticResource Icon.Cog}"/>
+                                        <Path Style="{StaticResource NavIconPath}" Data="{StaticResource Icon.Screwdriver}"/>
                                         <TextBlock Grid.Column="1" Style="{StaticResource NavLabel}" Text="Manutenção"/>
                                     </Grid>
                                 </RadioButton>

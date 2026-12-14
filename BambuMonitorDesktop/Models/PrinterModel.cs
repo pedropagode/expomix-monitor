@@ -29,8 +29,10 @@ public enum LanConnectionState
 public partial class AmsSlotModel : ObservableObject
 {
     [ObservableProperty] private int slotIndex;
+    public string SlotLabel => SlotIndex == 255 ? "Rolo externo" : $"Slot {SlotIndex}";
     [ObservableProperty] private string material = string.Empty;
     [ObservableProperty] private string colorName = string.Empty;
+    public string? ReportedColorHex { get; set; }
     [ObservableProperty] private string colorHex = "#6B7280";
     [ObservableProperty] private int? remainingPercent;
     [ObservableProperty] private bool isActive;
@@ -92,6 +94,7 @@ public partial class PrinterModel : ObservableObject
     [ObservableProperty] private string statusLabel = "Desconectada";
     [ObservableProperty] private string lanStateLabel = "Desconectado";
     [ObservableProperty] private string currentJobName = "—";
+    [ObservableProperty] private string currentGcodeFileName = string.Empty;
     [ObservableProperty] private string currentJobPreviewPath = string.Empty;
     [ObservableProperty] private int? progressPercent;
     [ObservableProperty] private double? nozzleTemp;
@@ -113,6 +116,8 @@ public partial class PrinterModel : ObservableObject
     [ObservableProperty] private string? lastErrorDetail;
     // Sinal transitório para registrar uma falha de trabalho sem manter a impressora em estado Fault.
     [ObservableProperty] private bool pendingFailedJob;
+    // Sinal transitório: FINISH explícito confirma conclusão mesmo se o último progresso estiver atrasado.
+    [ObservableProperty] private bool pendingCompletedJob;
     [ObservableProperty] private int? currentLayer;
     [ObservableProperty] private int? totalLayers;
 
@@ -165,6 +170,8 @@ public partial class PrinterModel : ObservableObject
         OnPropertyChanged(nameof(ElapsedDisplay));
         OnPropertyChanged(nameof(HasAccessCode));
     }
+
+    public override string ToString() => string.IsNullOrWhiteSpace(Name) ? Model : Name;
 
     public static string FormatMinutes(int totalMinutes)
     {

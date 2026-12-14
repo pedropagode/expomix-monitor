@@ -20,7 +20,7 @@ public sealed class JsonStoreRepository
         _logger = logger;
     }
 
-    public T Load<T>(string key, Func<T> factory)
+    public T Load<T>(string key, Func<T> factory, bool strict = false)
     {
         try
         {
@@ -35,14 +35,14 @@ public sealed class JsonStoreRepository
                 if (value != null) return value;
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!strict)
         {
             _logger.Error("JsonStore", $"Falha ao carregar '{key}'", ex);
         }
         return factory();
     }
 
-    public void Save<T>(string key, T value)
+    public void Save<T>(string key, T value, bool strict = false)
     {
         try
         {
@@ -58,7 +58,7 @@ public sealed class JsonStoreRepository
             cmd.Parameters.AddWithValue("$dt", DateTime.UtcNow.ToString("O"));
             cmd.ExecuteNonQuery();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!strict)
         {
             _logger.Error("JsonStore", $"Falha ao salvar '{key}'", ex);
         }

@@ -14,7 +14,7 @@
             <DockPanel Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="Projetos e Orçamentos" FontSize="22" FontWeight="Bold"/>
-                    <TextBlock Text="Cálculo de placas, tempo, filamento, custo e preço baseado na planilha de produção — com resumo gráfico exportável em PNG"
+                    <TextBlock Text="Planeje lotes, estime custos e acompanhe a produção."
                                FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
                 </StackPanel>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding SaveStatus}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"
@@ -32,11 +32,23 @@
                 </StackPanel>
             </Border>
 
+            <TextBlock Text="Crie um projeto para começar." Margin="4,2,0,14" Foreground="{DynamicResource TextMutedBrush}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Projects.Count}" Value="0">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
             <Grid Visibility="{Binding SelectedProject, Converter={StaticResource BoolToVis}}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="370"/>
+                    <ColumnDefinition Width="0.9*" MinWidth="280"/>
                     <ColumnDefinition Width="16"/>
-                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="1.6*" MinWidth="420"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- ===== Formulário ===== -->
@@ -97,7 +109,6 @@
                         <StackPanel>
                             <TextBlock Text="Custos e preço" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
                             <CheckBox Style="{StaticResource SwitchStyle}" Content="Incluir energia elétrica" IsChecked="{Binding IncludeEnergy}" Margin="0,0,0,8"/>
-                            <CheckBox Style="{StaticResource SwitchStyle}" Content="Incluir custo operacional" IsChecked="{Binding IncludeOperational}" Margin="0,0,0,10"/>
                             <UniformGrid Columns="2">
                                 <StackPanel Margin="0,0,6,0">
                                     <TextBlock Text="Potência (W, 0 = padrão)" Style="{StaticResource FieldLabel}"/>
@@ -108,7 +119,6 @@
                                     <TextBox Text="{Binding MarginPercent}"/>
                                 </StackPanel>
                             </UniformGrid>
-                            <TextBlock Text="Tarifa de energia e custo/hora vêm de Custos e Produção." FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,8,0,0"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -151,7 +161,7 @@
                                             </Grid.ColumnDefinitions>
                                             <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="Nome do lote"/>
                                             <TextBox Grid.Column="1" Text="{Binding Quantity}" Margin="6,0,0,0" ToolTip="Total de peças do lote"/>
-                                            <TextBox Grid.Column="2" Text="{Binding Ready}" Margin="6,0,0,0" ToolTip="Peças prontas"/>
+                                            <TextBox Grid.Column="2" Text="{Binding Ready, NotifyOnSourceUpdated=True}" SourceUpdated="Ready_SourceUpdated" Margin="6,0,0,0" ToolTip="Peças prontas"/>
                                             <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="8,0,0,0">
                                                 <Button Content="−placa" Padding="8,0" MinWidth="0" Margin="0,0,4,0" ToolTip="Descartar uma placa inteira (falha)"
                                                         Command="{Binding DataContext.LotMinusPlateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
@@ -191,7 +201,9 @@
                                     <TextBox Text="{Binding LinkPiecesPerJob}"/>
                                 </StackPanel>
                                 <StackPanel Margin="0,0,0,8" VerticalAlignment="Bottom">
-                                    <Button Content="Vincular" Style="{StaticResource PrimaryButton}" Command="{Binding AddLinkCommand}"/>
+                                    <Button Content="Vincular" Style="{StaticResource PrimaryButton}" Command="{Binding AddLinkCommand}" Margin="0,0,6,0"/>
+                                    <Button Content="Vincular impressão atual" Command="{Binding LinkCurrentPrintCommand}"
+                                            ToolTip="Seleciona a impressora que está imprimindo e associa o trabalho atual ao lote escolhido."/>
                                 </StackPanel>
                             </WrapPanel>
 
@@ -208,7 +220,7 @@
                                                 <DockPanel>
                                                     <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource GhostButton}" Width="30" Padding="0" ToolTip="Remover vínculo"
                                                             Command="{Binding DataContext.RemoveLinkCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                                    <CheckBox Style="{StaticResource SwitchStyle}" IsChecked="{Binding IsActive}" ToolTip="Ativa/desativa a contabilização automática">
+                                                    <CheckBox Style="{StaticResource SwitchStyle}" IsChecked="{Binding IsActive}" IsEnabled="{Binding DataContext.CanEditLinks, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Ativa/desativa a contabilização automática">
                                                         <TextBlock FontWeight="SemiBold">
                                                             <Run Text="{Binding PrinterName, Mode=OneWay}"/><Run Text="  →  "/><Run Text="{Binding LotName, Mode=OneWay}"/>
                                                         </TextBlock>
@@ -226,11 +238,11 @@
                                                 <WrapPanel Margin="0,10,0,0">
                                                     <StackPanel Orientation="Horizontal" Margin="0,0,18,0">
                                                         <TextBlock Text="Peças por impressão:" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,8,0"/>
-                                                        <TextBox Text="{Binding PiecesPerJob}" Width="64"/>
+                                                        <TextBox Text="{Binding PiecesPerJob}" IsEnabled="{Binding DataContext.CanEditLinks, RelativeSource={RelativeSource AncestorType=UserControl}}" Width="64"/>
                                                     </StackPanel>
                                                     <StackPanel Orientation="Horizontal" Margin="0,0,18,0">
                                                         <TextBlock Text="Arquivo contém:" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,8,0"/>
-                                                        <TextBox Text="{Binding FileFilter, UpdateSourceTrigger=PropertyChanged}" Width="150"/>
+                                                        <TextBox Text="{Binding FileFilter, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding DataContext.CanEditLinks, RelativeSource={RelativeSource AncestorType=UserControl}}" Width="150"/>
                                                     </StackPanel>
                                                     <TextBlock VerticalAlignment="Center" FontSize="12">
                                                         <Run Text="✔ "/><Run Text="{Binding JobsCounted, Mode=OneWay}" FontWeight="Bold"/><Run Text=" contabilizadas   "/>

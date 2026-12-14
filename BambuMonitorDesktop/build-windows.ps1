@@ -1,5 +1,6 @@
-﻿# EXPOMIX BAMBU - build Windows x64 self-contained com verificacao NuGet e log completo
+# EXPOMIX BAMBU - build Windows x64 self-contained com verificacao NuGet e log completo
 param(
+    [string]$Version,
     [switch]$NoExplorer
 )
 
@@ -163,6 +164,14 @@ try {
     }
     Log "Versao do SDK: $verifiedSdkVersion"
     $Project = Join-Path $Root 'BambuMonitor.csproj'
+    if ([string]::IsNullOrWhiteSpace($Version)) {
+        $projectText = Get-Content -LiteralPath $Project -Raw
+        $versionMatch = [regex]::Match($projectText, '<Version>([^<]+)</Version>')
+        $defaultVersion = if ($versionMatch.Success) { $versionMatch.Groups[1].Value.Trim() } else { '1.0.0' }
+        $Version = Read-Host "Versao do EXPOMIX BAMBU (padrao $defaultVersion)"
+        if ([string]::IsNullOrWhiteSpace($Version)) { $Version = $defaultVersion }
+    }
+    if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Versao invalida: $Version. Use MAJOR.MINOR.PATCH." }
     $NuGetConfig = Join-Path $Root 'NuGet.Config'
     if (-not (Test-Path -LiteralPath $Project)) { throw "Projeto nao encontrado: $Project" }
     if (-not (Test-Path -LiteralPath $NuGetConfig)) { throw "NuGet.Config nao encontrado: $NuGetConfig" }
@@ -208,16 +217,20 @@ try {
         '-p:DebugType=None',
         '-p:DebugSymbols=false',
         '-p:UseAppHost=true',
+        "-p:Version=$Version",
         '--output', $PublishDir
     )
     Invoke-Dotnet $publishArgs 'Publish executavel self-contained Windows x64'
 
     $Exe = Join-Path $PublishDir 'BambuMonitor.exe'
     if (-not (Test-Path -LiteralPath $Exe)) { throw "Compilacao terminou sem criar $Exe" }
-    $sizeMB = [math]::Round((Get-Item -LiteralPath $Exe).Length / 1MB, 1)
-    Log "BUILD CONCLUIDO. Executavel: $Exe ($sizeMB MB)"
+    $VersionedExe = Join-Path $PublishDir "EXPOMIX_BAMBUv$Version.exe"
+    if (Test-Path -LiteralPath $VersionedExe) { Remove-Item -LiteralPath $VersionedExe -Force }
+    Move-Item -LiteralPath $Exe -Destination $VersionedExe
+    $sizeMB = [math]::Round((Get-Item -LiteralPath $VersionedExe).Length / 1MB, 1)
+    Log "BUILD CONCLUIDO. Executavel: $VersionedExe ($sizeMB MB)"
     Write-Host "`nBUILD CONCLUIDO!" -ForegroundColor Green
-    Write-Host "Executavel: $Exe ($sizeMB MB)" -ForegroundColor Green
+    Write-Host "Executavel: $VersionedExe ($sizeMB MB)" -ForegroundColor Green
     if (-not $NoExplorer) {
         Start-Process explorer.exe -ArgumentList "`"$PublishDir`""
     }

@@ -1,0 +1,10 @@
+[Bb]in/
+[Oo]bj/
+[Pp]ublish/
+.vs/
+*.exe
+*.db
+*.db-shm
+*.db-wal
+*.log
+build-log.txt

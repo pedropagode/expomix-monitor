@@ -30,7 +30,6 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string autoSaveDisplay = "Salvamento automático ativo";
     [ObservableProperty] private int unacknowledgedAlertsCount;
     [ObservableProperty] private bool hasPendingAlerts;
-    [ObservableProperty] private bool isDemoModeActive;
     [ObservableProperty] private string globalSearchQuery = string.Empty;
     [ObservableProperty] private bool isSearchPopupOpen;
     [ObservableProperty] private string toastMessage = string.Empty;
@@ -51,6 +50,8 @@ public partial class MainViewModel : ObservableObject
     public SettingsViewModel SettingsVm { get; }
 
     public ObservableCollection<GlobalSearchHit> SearchHits { get; } = [];
+
+    public string AppVersion { get; } = $"v{typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.0.0"}";
 
     public event Action? WallModeRequested;
 
@@ -279,10 +280,7 @@ public partial class MainViewModel : ObservableObject
         SyncStatusDisplay = $"Atualizado às {_store.LastSyncLocal:HH:mm:ss}";
         UnacknowledgedAlertsCount = _store.Alerts.Count(a => !a.IsAcknowledged);
         HasPendingAlerts = UnacknowledgedAlertsCount > 0;
-        IsDemoModeActive = _store.Settings.DemoModeEnabled || _store.Printers.Any(p => p.IsDemo);
-        FooterStatus = IsDemoModeActive
-            ? "Modo demonstração ativo (dados simulados claramente identificados como DEMO) · Persistência SQLite local"
-            : "Monitoramento operacional · Persistência SQLite local";
+        FooterStatus = "Monitoramento operacional · Persistência SQLite local";
     }
 
     private async void ShowToast(string message, bool isError)

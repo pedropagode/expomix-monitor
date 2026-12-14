@@ -13,9 +13,11 @@ public partial class WallModeViewModel : ObservableObject
     [ObservableProperty] private int onlineCount;
     [ObservableProperty] private int printingCount;
     [ObservableProperty] private int alertsCount;
+    [ObservableProperty] private int offlineCount;
 
     public ObservableCollection<PrinterModel> Printers => _store.Printers;
     public ObservableCollection<AlertItem> ActiveAlerts { get; } = [];
+    public ObservableCollection<PrintJobRecord> RecentJobs { get; } = [];
 
     public WallModeViewModel(AppWorkspaceStore store)
     {
@@ -33,9 +35,18 @@ public partial class WallModeViewModel : ObservableObject
             : p.LanState is LanConnectionState.Connected or LanConnectionState.WaitingData
                 || p.LastCommunicationUtc is { } last && (nowUtc - last).TotalSeconds <= 45);
         PrintingCount = _store.Printers.Count(p => p.Status is PrinterStatus.Printing or PrinterStatus.Preparing);
-        ActiveAlerts.Clear();
-        foreach (var a in _store.Alerts.Where(x => !x.IsAcknowledged).Take(8))
-            ActiveAlerts.Add(a);
-        AlertsCount = ActiveAlerts.Count;
+        OfflineCount = Math.Max(0, Printers.Count - OnlineCount);
+        var alerts = _store.Alerts.Where(x => !x.IsAcknowledged).ToList();
+        AlertsCount = alerts.Count;
+        ReplaceIfChanged(ActiveAlerts, alerts.Take(6));
+        ReplaceIfChanged(RecentJobs, _store.Jobs.OrderByDescending(j => j.StartedAt).Take(8));
+    }
+
+    private static void ReplaceIfChanged<T>(ObservableCollection<T> target, IEnumerable<T> source)
+    {
+        var items = source.ToList();
+        if (target.SequenceEqual(items)) return;
+        target.Clear();
+        foreach (var item in items) target.Add(item);
     }
 }

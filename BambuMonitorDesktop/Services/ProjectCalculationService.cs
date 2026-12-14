@@ -1,4 +1,4 @@
-using BambuMonitor.Models;
+﻿using BambuMonitor.Models;
 
 namespace BambuMonitor.Services;
 
@@ -33,7 +33,7 @@ public sealed class ProjectCalculationService
         double watts = p.PrinterWatts > 0 ? p.PrinterWatts : costs.DefaultPrinterWatts;
         double kwh = watts / 1000.0 * tBoostSingle;
         double energyCost = p.IncludeEnergy ? kwh * Math.Max(0, costs.EnergyPricePerKwh) : 0;
-        double opCost = p.IncludeOperational ? tBoostSingle * Math.Max(0, costs.OperationalCostPerHour) : 0;
+        double opCost = 0; // custo operacional removido; manter apenas energia e filamento.
 
         double totalCost = filamentCost + energyCost + opCost;
         double margin = Math.Max(0, p.MarginPercent);
@@ -67,7 +67,6 @@ public sealed class ProjectCalculationService
         {
             new() { Label = "Filamento", Value = filamentCost, Hex = "#22C55E" },
             new() { Label = "Energia", Value = energyCost, Hex = "#F59E0B" },
-            new() { Label = "Operacional", Value = opCost, Hex = "#38BDF8" },
             new() { Label = "Margem", Value = Math.Max(0, sale - totalCost), Hex = "#A855F7" }
         }.Where(s => s.Value > 0.004).ToList();
 

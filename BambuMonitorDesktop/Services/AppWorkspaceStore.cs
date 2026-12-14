@@ -20,7 +20,6 @@ public sealed class AppWorkspaceStore : IDisposable
     private readonly AlertRepository _alertRepo;
     private readonly MaintenanceRepository _maintRepo;
     private readonly ThemeService _themeService;
-    private readonly DemoSimulationService _demoService;
     private readonly BambuLanMqttService _mqttService;
     private readonly AlertService _alertService;
     private readonly CostCalculationService _costService;
@@ -40,6 +39,8 @@ public sealed class AppWorkspaceStore : IDisposable
 
     public event Action? StateTicked;
     public event Action? CollectionsReloaded;
+    public event Action? FilamentStockChanged;
+    internal void NotifyFilamentStockChanged() => FilamentStockChanged?.Invoke();
     public event Action<string, bool>? ToastRequested; // (message, isError)
     public event Action? AutoSaved;
     /// <summary>Alerta novo para exibir como aviso clicável dentro do app.</summary>
@@ -59,7 +60,6 @@ public sealed class AppWorkspaceStore : IDisposable
         AlertRepository alertRepo,
         MaintenanceRepository maintRepo,
         ThemeService themeService,
-        DemoSimulationService demoService,
         BambuLanMqttService mqttService,
         AlertService alertService,
         CostCalculationService costService,
@@ -75,7 +75,6 @@ public sealed class AppWorkspaceStore : IDisposable
         _alertRepo = alertRepo;
         _maintRepo = maintRepo;
         _themeService = themeService;
-        _demoService = demoService;
         _mqttService = mqttService;
         _alertService = alertService;
         _costService = costService;
@@ -97,9 +96,11 @@ public sealed class AppWorkspaceStore : IDisposable
             Settings.AppTitle = "EXPOMIX BAMBU"; // nome anterior do aplicativo
         ImportLegacyJsonIfNeeded();
 
-        if (!Settings.DemoSeededOnce && _printerRepo.GetAll().Count == 0)
+        // v2.6.6: modo DEMO desativado por padrão e sem criação automática de dados fictícios.
+        // Mantém registros DEMO antigos isolados, mas não inicia a simulação.
+        if (Settings.DemoModeEnabled)
         {
-            _demoService.EnsureFirstRunDemoSeed(Settings);
+            Settings.DemoModeEnabled = false;
             _settingsRepo.Save(Settings);
         }
 
@@ -163,19 +164,6 @@ public sealed class AppWorkspaceStore : IDisposable
         IsSyncing = true;
         try
         {
-            if (Settings.DemoModeEnabled)
-            {
-                _demoService.StepSimulation(
-                    Printers,
-                    Settings.Costs,
-                    Settings.Notifications,
-                    job =>
-                    {
-                        Jobs.Insert(0, job);
-                        SyncMaintenanceHours();
-                    });
-            }
-
             EvaluateRealPrinterHealth();
             EvaluateInventoryAndMaintenanceAlerts();
             LastSyncLocal = DateTime.Now;
@@ -193,26 +181,29 @@ public sealed class AppWorkspaceStore : IDisposable
 
     private void OnRealPrinterTelemetry(PrinterModel printer)
     {
-        Application.Current?.Dispatcher.BeginInvoke(() =>
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
         {
-            if (printer.NozzleTemp.HasValue && printer.NozzleTemp > printer.MaxNozzleTempAlert)
-            {
-                _alertService.TryRaiseAlert(
-                    printer.Id, printer.Name, AlertCategory.AbnormalTemperature, AlertSeverity.Critical,
-                    $"Temperatura do bico acima do limite configurado ({printer.NozzleTemp:0.#}°C > {printer.MaxNozzleTempAlert:0}°C).",
-                    Settings.Notifications, false, $"temp-noz-{printer.Id}");
-            }
-            if (printer.BedTemp.HasValue && printer.BedTemp > printer.MaxBedTempAlert)
-            {
-                _alertService.TryRaiseAlert(
-                    printer.Id, printer.Name, AlertCategory.AbnormalTemperature, AlertSeverity.Critical,
-                    $"Temperatura da mesa acima do limite configurado ({printer.BedTemp:0.#}°C > {printer.MaxBedTempAlert:0}°C).",
-                    Settings.Notifications, false, $"temp-bed-{printer.Id}");
-            }
-            // Falhas de impressão são notificadas pelo JobRecorder somente quando ele confirma
-            // uma transição real de trabalho ativo para FAILED. Não notificar snapshots antigos.
-            StateTicked?.Invoke();
-        });
+            _ = dispatcher.InvokeAsync(() => OnRealPrinterTelemetry(printer));
+            return;
+        }
+        if (printer.NozzleTemp.HasValue && printer.NozzleTemp > printer.MaxNozzleTempAlert)
+        {
+            _alertService.TryRaiseAlert(
+                printer.Id, printer.Name, AlertCategory.AbnormalTemperature, AlertSeverity.Critical,
+                $"Temperatura do bico acima do limite configurado ({printer.NozzleTemp:0.#}°C > {printer.MaxNozzleTempAlert:0}°C).",
+                Settings.Notifications, false, $"temp-noz-{printer.Id}");
+        }
+        if (printer.BedTemp.HasValue && printer.BedTemp > printer.MaxBedTempAlert)
+        {
+            _alertService.TryRaiseAlert(
+                printer.Id, printer.Name, AlertCategory.AbnormalTemperature, AlertSeverity.Critical,
+                $"Temperatura da mesa acima do limite configurado ({printer.BedTemp:0.#}°C > {printer.MaxBedTempAlert:0}°C).",
+                Settings.Notifications, false, $"temp-bed-{printer.Id}");
+        }
+        // Falhas de impressão são notificadas pelo JobRecorder somente quando ele confirma
+        // uma transição real de trabalho ativo para FAILED. Não notificar snapshots antigos.
+        StateTicked?.Invoke();
     }
 
     private void OnRealPrinterEvent(PrinterModel printer, string eventType, string desc)
@@ -299,38 +290,29 @@ public sealed class AppWorkspaceStore : IDisposable
         }
     }
 
-    public void ReloadAllCollections()
+    public void ReloadAllCollections(bool preservePrinters = false)
     {
-        Printers.Clear();
-        foreach (var p in _printerRepo.GetAll())
+        if (!preservePrinters)
         {
-            if (p.IsDemo)
-            {
-                p.Status = PrinterStatus.Idle;
-                p.StatusLabel = "Ociosa";
-                p.LanState = LanConnectionState.Connected;
-                p.LanStateLabel = "Simulação DEMO";
-                p.LastCommunicationUtc = DateTime.UtcNow;
-                p.LastCommunicationDisplay = "Agora (DEMO)";
-            }
-            Printers.Add(p);
+            Printers.Clear();
+            foreach (var p in _printerRepo.GetAll().Where(p => !p.IsDemo)) Printers.Add(p);
         }
 
         Filaments.Clear();
-        foreach (var f in _filamentRepo.GetAll()) Filaments.Add(f);
+        foreach (var f in _filamentRepo.GetAll().Where(item => !item.IsDemo)) Filaments.Add(f);
 
         Jobs.Clear();
-        foreach (var j in _jobRepo.GetAll()) Jobs.Add(j);
+        foreach (var j in _jobRepo.GetAll().Where(item => !item.IsDemo)) Jobs.Add(j);
 
         Alerts.Clear();
-        foreach (var a in _alertRepo.GetAll()) Alerts.Add(a);
+        foreach (var a in _alertRepo.GetAll().Where(item => !item.IsDemo)) Alerts.Add(a);
 
         MaintenanceTasks.Clear();
-        foreach (var m in _maintRepo.GetAll()) MaintenanceTasks.Add(m);
+        foreach (var m in _maintRepo.GetAll().Where(item => !item.IsDemo && item.Category != "Lubrificação")) MaintenanceTasks.Add(m);
         SyncMaintenanceHours();
 
         Events.Clear();
-        foreach (var ev in _jobRepo.GetEvents()) Events.Add(ev);
+        foreach (var ev in _jobRepo.GetEvents().Where(item => !item.IsDemo)) Events.Add(ev);
 
         CollectionsReloaded?.Invoke();
     }
@@ -350,6 +332,7 @@ public sealed class AppWorkspaceStore : IDisposable
 
     public void SaveSettings(bool quiet = false)
     {
+        using var change = ChangeJournal.Begin("Alterar configurações");
         _settingsRepo.Save(Settings);
         ConfigureTimer();
         if (!quiet) NotifyToast("Configurações salvas localmente.");
@@ -357,6 +340,13 @@ public sealed class AppWorkspaceStore : IDisposable
 
     /// <summary>Salva configurações sem recriar o timer nem exibir aviso (usado pelo salvamento automático).</summary>
     public void SaveSettingsQuiet() => _settingsRepo.Save(Settings);
+
+    public void ReloadSettingsFromDatabase()
+    {
+        Settings = _settingsRepo.Load();
+        _themeService.ApplyPalette(Settings.Palette);
+        ConfigureTimer();
+    }
 
     public void SaveAll(bool quiet = false)
     {
@@ -374,7 +364,8 @@ public sealed class AppWorkspaceStore : IDisposable
             printer.EncryptedAccessCode = _secrets.Protect(newPlainAccessCode);
         }
 
-        _printerRepo.Upsert(printer);
+        using (ChangeJournal.Begin($"Salvar impressora {printer.Name}"))
+            _printerRepo.Upsert(printer);
         if (!Printers.Any(x => x.Id == printer.Id))
         {
             Printers.Add(printer);
@@ -396,14 +387,27 @@ public sealed class AppWorkspaceStore : IDisposable
     public async Task DeletePrinterAsync(PrinterModel printer)
     {
         await _mqttService.StopMonitoringAsync(printer.Id);
-        _printerRepo.Delete(printer.Id);
+        using (ChangeJournal.Begin($"Remover impressora {printer.Name}"))
+            _printerRepo.Delete(printer.Id);
         Printers.Remove(printer);
         CollectionsReloaded?.Invoke();
         NotifyToast($"Impressora '{printer.Name}' removida.");
     }
 
+    public async Task ReloadPrinterAsync(string id)
+    {
+        await _mqttService.StopMonitoringAsync(id);
+        var previous = Printers.FirstOrDefault(p => p.Id == id);
+        if (previous != null) Printers.Remove(previous);
+        var restored = _printerRepo.GetAll().FirstOrDefault(p => p.Id == id && !p.IsDemo);
+        if (restored == null) return;
+        Printers.Add(restored);
+        if (restored.IsMonitoringEnabled) await _mqttService.StartMonitoringAsync(restored);
+    }
+
     public void SaveFilament(FilamentRollModel roll)
     {
+        using var change = ChangeJournal.Begin("Salvar filamento");
         _filamentRepo.Upsert(roll);
         if (!Filaments.Any(x => x.Id == roll.Id))
             Filaments.Add(roll);
@@ -414,6 +418,7 @@ public sealed class AppWorkspaceStore : IDisposable
 
     public void DeleteFilament(FilamentRollModel roll)
     {
+        using var change = ChangeJournal.Begin("Excluir filamento");
         _filamentRepo.Delete(roll.Id);
         Filaments.Remove(roll);
         CollectionsReloaded?.Invoke();
@@ -422,6 +427,7 @@ public sealed class AppWorkspaceStore : IDisposable
 
     public void SaveMaintenanceTask(MaintenanceTask task)
     {
+        using var change = ChangeJournal.Begin("Salvar tarefa de manutenção");
         _maintRepo.Upsert(task);
         if (!MaintenanceTasks.Any(x => x.Id == task.Id))
             MaintenanceTasks.Add(task);
@@ -432,6 +438,7 @@ public sealed class AppWorkspaceStore : IDisposable
 
     public void MarkMaintenanceDone(MaintenanceTask task)
     {
+        using var change = ChangeJournal.Begin("Concluir tarefa de manutenção");
         task.LastExecutedAt = DateTime.Now;
         var p = Printers.FirstOrDefault(x => x.Id == task.PrinterId);
         task.LastExecutedPrintHours = p?.TotalPrintHours ?? task.CurrentPrinterHours;
@@ -458,29 +465,12 @@ public sealed class AppWorkspaceStore : IDisposable
 
     public void DeleteMaintenanceTask(MaintenanceTask task)
     {
+        using var change = ChangeJournal.Begin("Excluir tarefa de manutenção");
         _maintRepo.Delete(task.Id);
         MaintenanceTasks.Remove(task);
         NotifyToast("Tarefa removida.");
     }
 
-    public void RestoreDemo()
-    {
-        _demoService.RestoreDemoData(Settings.Costs);
-        Settings.DemoModeEnabled = true;
-        Settings.DemoSeededOnce = true;
-        _settingsRepo.Save(Settings);
-        ReloadAllCollections();
-        NotifyToast("Dados demonstrativos restaurados.");
-    }
-
-    public void ClearDemo()
-    {
-        _demoService.ClearDemoData();
-        Settings.DemoModeEnabled = false;
-        _settingsRepo.Save(Settings);
-        ReloadAllCollections();
-        NotifyToast("Todos os dados DEMO foram removidos.");
-    }
 
     public void NotifyToast(string message, bool isError = false)
     {
@@ -529,6 +519,7 @@ public sealed class AppWorkspaceStore : IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        _autoSaveTimer.Stop();
         _mqttService.Dispose();
     }
 }

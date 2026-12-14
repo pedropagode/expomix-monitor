@@ -37,6 +37,7 @@ public partial class ProjectsViewModel : ObservableObject
         _store = store;
         _tracking = tracking;
         _calc = calc;
+        if (App.Accounts is { } accounts) accounts.Changed += () => OnPropertyChanged(nameof(CanEditLinks));
         _saveDebounce.Tick += (_, _) => { _saveDebounce.Stop(); Persist(); };
     }
 
@@ -96,13 +97,19 @@ public partial class ProjectsViewModel : ObservableObject
 
     private void OnProjectChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName != nameof(ProjectLot.Ready) || sender is ProjectModel)
+            App.Accounts?.Audit($"Editou projeto '{SelectedProject?.Name}' · {e.PropertyName}.");
         Recalculate();
         QueueSave();
     }
 
     // Só grava quando o usuário muda configuração do vínculo (estado ao vivo não persiste).
+    public bool CanEditLinks => App.Accounts?.IsAdmin == true;
+
     private void OnLinkChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(ProjectPrintLink.IsActive) or nameof(ProjectPrintLink.FileFilter) or nameof(ProjectPrintLink.PiecesPerJob))
+            App.Accounts?.Audit($"Editou vínculo em '{SelectedProject?.Name}' · {e.PropertyName}.");
         if (e.PropertyName is nameof(ProjectPrintLink.IsActive) or nameof(ProjectPrintLink.FileFilter)
             or nameof(ProjectPrintLink.PiecesPerJob) or nameof(ProjectPrintLink.JobsCounted) or nameof(ProjectPrintLink.JobsFailed))
             QueueSave();
@@ -123,6 +130,7 @@ public partial class ProjectsViewModel : ObservableObject
 
     public void Persist()
     {
+        using var change = ChangeJournal.Begin("Editar projetos ou lotes");
         _tracking.Save();
         SaveStatus = $"Salvo automaticamente às {DateTime.Now:HH:mm:ss}";
     }
@@ -132,10 +140,12 @@ public partial class ProjectsViewModel : ObservableObject
     [RelayCommand]
     private void NewProject()
     {
+        if (App.Accounts?.Current == null) return;
+        App.Accounts.Audit("Ação solicitada · criar projeto");
+       
         var p = new ProjectModel
         {
-            Name = $"Projeto {Projects.Count + 1}",
-            Lots = [new ProjectLot { Name = "Lote 1", Quantity = 50, Ready = 0 }]
+            Name = $"Projeto {Projects.Count + 1}"
         };
         Projects.Add(p);
         SelectedProject = p;
@@ -145,6 +155,9 @@ public partial class ProjectsViewModel : ObservableObject
     [RelayCommand]
     private void DuplicateProject()
     {
+        if (App.Accounts?.Current == null) return;
+        App.Accounts.Audit("Ação solicitada · duplicate project");
+       
         if (SelectedProject == null) return;
         var copy = JsonSerializer.Deserialize<ProjectModel>(JsonSerializer.Serialize(SelectedProject));
         if (copy == null) return;
@@ -161,6 +174,9 @@ public partial class ProjectsViewModel : ObservableObject
     [RelayCommand]
     private void DeleteProject()
     {
+        if (App.Accounts?.AllowAdmin("excluir projeto") != true) return;
+        App.Accounts.Audit("Ação solicitada · excluir projeto");
+       
         if (SelectedProject == null) return;
         var res = MessageBox.Show($"Excluir o projeto '{SelectedProject.Name}'?", "Confirmar exclusão",
             MessageBoxButton.YesNo, MessageBoxImage.Question);
@@ -176,6 +192,9 @@ public partial class ProjectsViewModel : ObservableObject
     [RelayCommand]
     private void AddLot()
     {
+        if (App.Accounts?.Current == null) return;
+        App.Accounts.Audit("Ação solicitada · adicionar lote");
+       
         SelectedProject?.Lots.Add(new ProjectLot { Name = $"Lote {SelectedProject.Lots.Count + 1}", Quantity = 10 });
         if (LinkLot == null) LinkLot = SelectedProject?.Lots.FirstOrDefault();
     }
@@ -183,20 +202,41 @@ public partial class ProjectsViewModel : ObservableObject
     [RelayCommand]
     private void RemoveLot(ProjectLot? lot)
     {
+        if (App.Accounts?.AllowAdmin("excluir lote") != true) return;
+        App.Accounts.Audit("Ação solicitada · excluir lote");
+       
         if (lot == null || SelectedProject == null) return;
         foreach (var link in SelectedProject.PrintLinks.Where(l => l.LotId == lot.Id).ToList())
             SelectedProject.PrintLinks.Remove(link);
         SelectedProject.Lots.Remove(lot);
     }
 
-    [RelayCommand] private void LotPlus(ProjectLot? lot) { if (lot != null && SelectedProject != null) _tracking.Adjust(SelectedProject, lot, 1, "Ajuste manual"); }
-    [RelayCommand] private void LotMinus(ProjectLot? lot) { if (lot != null && SelectedProject != null) _tracking.Adjust(SelectedProject, lot, -1, "Ajuste manual (peça com defeito)"); }
-    [RelayCommand] private void LotPlusPlate(ProjectLot? lot) { if (lot != null && SelectedProject != null) _tracking.Adjust(SelectedProject, lot, Math.Max(1, SelectedProject.PiecesPerPlate), "Placa contada manualmente"); }
-    [RelayCommand] private void LotMinusPlate(ProjectLot? lot) { if (lot != null && SelectedProject != null) _tracking.Adjust(SelectedProject, lot, -Math.Max(1, SelectedProject.PiecesPerPlate), "Placa descartada (falha)"); }
+    [RelayCommand]
+    private void LotPlus(ProjectLot? lot) => AdjustLot(lot, 1, "Ajuste manual");
+
+    [RelayCommand]
+    private void LotMinus(ProjectLot? lot) => AdjustLot(lot, -1, "Peça com defeito");
+
+    [RelayCommand]
+    private void LotPlusPlate(ProjectLot? lot) =>
+        AdjustLot(lot, Math.Max(1, SelectedProject?.PiecesPerPlate ?? 1), "Placa contada manualmente");
+
+    [RelayCommand]
+    private void LotMinusPlate(ProjectLot? lot) =>
+        AdjustLot(lot, -Math.Max(1, SelectedProject?.PiecesPerPlate ?? 1), "Placa descartada");
+
+    private void AdjustLot(ProjectLot? lot, int delta, string reason)
+    {
+        if (App.Accounts?.Current == null || lot == null || SelectedProject == null) return;
+        _tracking.Adjust(SelectedProject, lot, delta, reason);
+    }
 
     [RelayCommand]
     private void CompleteLot(ProjectLot? lot)
     {
+        if (App.Accounts?.Current == null) return;
+        App.Accounts.Audit("Ação solicitada · complete lot");
+       
         if (lot == null || SelectedProject == null) return;
         _tracking.Adjust(SelectedProject, lot, lot.Quantity - lot.Ready, "Lote marcado como completo");
     }
@@ -206,6 +246,9 @@ public partial class ProjectsViewModel : ObservableObject
     [RelayCommand]
     private void AddLink()
     {
+        if (App.Accounts?.AllowAdmin("vincular impressora a projeto") != true) return;
+        App.Accounts.Audit("Ação solicitada · vincular impressora a projeto");
+       
         if (SelectedProject == null) return;
         if (LinkPrinter == null || LinkLot == null)
         {
@@ -233,8 +276,35 @@ public partial class ProjectsViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void LinkCurrentPrint()
+    {
+        if (App.Accounts?.AllowAdmin("vincular impressão atual") != true) return;
+        App.Accounts.Audit("Ação solicitada · vincular impressão atual");
+       
+        if (SelectedProject == null) return;
+
+        var printer = LinkPrinter is { Status: PrinterStatus.Printing or PrinterStatus.Preparing or PrinterStatus.Paused }
+            ? LinkPrinter
+            : Printers.FirstOrDefault(p => p.Status is PrinterStatus.Printing or PrinterStatus.Preparing or PrinterStatus.Paused);
+
+        if (printer == null || string.IsNullOrWhiteSpace(printer.CurrentJobName) || printer.CurrentJobName == "—")
+        {
+            _store.NotifyToast("Nenhuma impressão em andamento foi encontrada para vincular.", true);
+            return;
+        }
+
+        LinkPrinter = printer;
+        LinkFileFilter = printer.CurrentJobName;
+        LinkPiecesPerJob = Math.Max(1, LinkPiecesPerJob > 0 ? LinkPiecesPerJob : SelectedProject.PiecesPerPlate);
+        AddLink();
+    }
+
+    [RelayCommand]
     private void RemoveLink(ProjectPrintLink? link)
     {
+        if (App.Accounts?.AllowAdmin("remover vínculo de projeto") != true) return;
+        App.Accounts.Audit("Ação solicitada · remover vínculo de projeto");
+       
         if (link == null || SelectedProject == null) return;
         SelectedProject.PrintLinks.Remove(link);
         Persist();
@@ -243,6 +313,9 @@ public partial class ProjectsViewModel : ObservableObject
     [RelayCommand]
     private void RevertLog(ProjectLogEntry? entry)
     {
+        if (App.Accounts?.AllowAdmin("reverter lançamento do projeto") != true) return;
+        App.Accounts.Audit("Ação solicitada · reverter lançamento do projeto");
+       
         if (entry != null && SelectedProject != null) _tracking.Revert(SelectedProject, entry);
     }
 

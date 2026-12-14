@@ -25,9 +25,13 @@ public partial class ComponentHealthItem : ObservableObject
     /// <summary>Usado só quando o arquivo do trabalho ainda não foi analisado.</summary>
     [ObservableProperty] private int cutsPerJob = 2;
 
+    [NotifyPropertyChangedFor(nameof(LastDoneDisplay))]
     [ObservableProperty] private DateTime lastDoneAt = DateTime.Now;
     [ObservableProperty] private double lastDoneHours;
     [ObservableProperty] private double lastDoneDistanceMillimeters;
+    public bool AxisServiceRecorded { get; set; }
+    public AxisServiceSnapshot? PreviousAxisService { get; set; }
+    public bool AxisBaselineCleared { get; set; }
     [ObservableProperty] private DateTime? scheduledFor;
 
     // ---- estado calculado (não persistido) ----
@@ -46,7 +50,14 @@ public partial class ComponentHealthItem : ObservableObject
 
     [JsonIgnore] public bool IsCutter => Key == "cutter";
     [JsonIgnore] public bool IsAxisLubrication => Key == "lube-x" || Key == "lube-y" || Key == "lube-z";
-    [JsonIgnore] public string LastDoneDisplay => $"Última: {LastDoneAt:dd/MM/yyyy}";
+    [JsonIgnore] public string LastDoneDisplay => LastDoneAt == default ? "Sem lubrificação registrada" : $"Última: {LastDoneAt:dd/MM/yyyy}";
+    [JsonIgnore] public bool CanUndoAxisService => IsAxisLubrication && PreviousAxisService != null;
+
+    public void NotifyAxisServiceChanged()
+    {
+        OnPropertyChanged(nameof(LastDoneDisplay));
+        OnPropertyChanged(nameof(CanUndoAxisService));
+    }
 }
 
 public sealed class ComponentGroup
@@ -54,3 +65,5 @@ public sealed class ComponentGroup
     public string Name { get; init; } = string.Empty;
     public System.Collections.ObjectModel.ObservableCollection<ComponentHealthItem> Items { get; } = [];
 }
+
+public sealed record AxisServiceSnapshot(DateTime At, double Hours, double Distance, bool Recorded, bool BaselineCleared, DateTime? ScheduledFor);

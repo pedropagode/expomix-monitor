@@ -1,3 +1,4 @@
+Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' provider failed.
 using System.Globalization;
 using System.Windows;
 using System.Windows.Markup;
@@ -55,7 +56,7 @@ public partial class App : Application
             return;
         }
         var updateReceipt = Environment.GetEnvironmentVariable("EXPOMIX_UPDATE_RECEIPT");
-        var skipUpdate = centralMode || !string.IsNullOrWhiteSpace(updateReceipt) || e.Args.Contains("--skip-update");
+        var skipUpdate = !string.IsNullOrWhiteSpace(updateReceipt) || e.Args.Contains("--skip-update");
 
         // Impede duas instâncias simultâneas para o mesmo usuário do Windows.
         // O mutex permanece vivo durante toda a execução do aplicativo.
@@ -306,3 +307,4 @@ public partial class App : Application
         base.OnExit(e);
     }
 }
+

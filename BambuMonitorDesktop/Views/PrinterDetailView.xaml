@@ -1,3 +1,4 @@
+Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' provider failed.
 <UserControl x:Class="BambuMonitor.Views.PrinterDetailView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -6,8 +7,12 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,12">
         <StackPanel>
             <!-- Top Header -->
-            <DockPanel Margin="0,0,0,14">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" MinWidth="0">
                     <Border Width="6" Height="34" CornerRadius="3" Margin="0,0,12,0"
                             Background="{Binding Printer.AccentColorHex, Converter={StaticResource HexToBrush}, FallbackValue=#3B82F6}"/>
                     <StackPanel>
@@ -18,7 +23,7 @@
                                 <TextBlock Text="DEMO" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SecondaryBrush}"/>
                             </Border>
                         </StackPanel>
-                        <TextBlock FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}">
+                        <TextBlock FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis">
                             <Run Text="{Binding Printer.Model, Mode=OneWay}"/>
                             <Run Text=" · Serial: "/>
                             <Run Text="{Binding Printer.SerialNumber, Mode=OneWay}"/>
@@ -28,13 +33,13 @@
                     </StackPanel>
                 </StackPanel>
 
-                <Border DockPanel.Dock="Right"
+                <Border Grid.Column="1"
                         Background="{Binding Printer.StatusBadgeColor, Converter={StaticResource StatusToBrush}, ConverterParameter=Soft}"
-                        CornerRadius="8" Padding="14,7" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Printer.StatusLabel}" FontWeight="Bold" FontSize="13"
+                        CornerRadius="8" Padding="12,7" Margin="16,0,0,0" VerticalAlignment="Center" MaxWidth="180">
+                    <TextBlock Text="{Binding Printer.StatusLabel}" FontWeight="Bold" FontSize="13" TextTrimming="CharacterEllipsis" MaxWidth="154"
                                Foreground="{Binding Printer.StatusBadgeColor, Converter={StaticResource StatusToBrush}}"/>
                 </Border>
-            </DockPanel>
+            </Grid>
 
             <!-- Live Telemetry Strip -->
             <UniformGrid Columns="5" Margin="0,0,0,14">
@@ -268,3 +273,4 @@
         </StackPanel>
     </ScrollViewer>
 </UserControl>
+

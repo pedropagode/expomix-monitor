@@ -1,3 +1,4 @@
+Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' provider failed.
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -9,7 +10,7 @@
     <AssemblyName>BambuMonitor</AssemblyName>
     <RootNamespace>BambuMonitor</RootNamespace>
     <ApplicationIcon>Assets\eagle.ico</ApplicationIcon>
-    <Version>3.0.0</Version>
+    <Version>3.0.1</Version>
     <AssemblyTitle>EXPOMIX BAMBU Desktop</AssemblyTitle>
     <Product>EXPOMIX BAMBU</Product>
     <Description>Monitoramento, gerenciamento e manutenção profissional para impressoras 3D Bambu Lab A1</Description>
@@ -35,3 +36,4 @@
     <PackageReference Include="MQTTnet" Version="4.3.7.1207" />
   </ItemGroup>
 </Project>
+
